@@ -52,6 +52,7 @@ export default class Fog extends THREEFog {
         this.fogTexture = background?.isColor ? null : background ?? null;
 
         Shared.fogFadeColor.value.copy(this.fogFadeColor);
+        Shared.fogEdge.value.set(opts?.edgeNear ?? 0, opts?.edgeFar ?? 0);
         Shared.fogTexture.value = this.fogTexture;
 
         const cubeUVSize = getCubeUVSize(this.fogTexture);

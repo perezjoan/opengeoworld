@@ -2,6 +2,34 @@
 
 OpenGeoWorld follows [semantic versioning](https://semver.org). Each version is a git tag (`vX.Y.Z`).
 
+## v1.2.0 (2026-12-16)
+
+People, traffic and the facades of each region of the world. (No v1.1.0 was released.)
+
+**People and traffic** (a layer toggle, off by default)
+- Low-poly walkers on the sidewalks and paths, cars in their lanes (on the left where people drive on the left), scooters for most vehicles in South and South-East Asia; in the 3D preview and in the world, never in the downloads.
+- How many follows the real population: GHS-POP 2025 (European Commission JRC, about 100 m), read straight from its 12.3 GB cloud file with range requests (about 1 MB at most for most places). Up to 1,100 walkers and 400 cars in a dense centre (400 and 200 on phones), a few dozen in a small town, almost nobody in the countryside. Method, formulas and limits in the README.
+- People in the parks, gardens and village greens: groups talking, people sitting or reading, children playing, as many as the residents within a ten-minute walk say.
+
+**Facades and buildings**
+- About 250 facade and roof tiles for 19 regions of the world instead of one European set; how often each style appears, the shopfronts and the roof coverings follow the region.
+- Buildings with no height and no floor count in OpenStreetMap get one from GHS-BUILT-H (average building height, about 100 m) instead of a default.
+- Overture Maps buildings as an option, for places where OpenStreetMap lacks many footprints. City walls with the Overpass option.
+- Temples, stupas and pagodas get their own roof shapes.
+
+**Streets, trees, ground**
+- Streets whose width is only estimated are fitted between the buildings that line them.
+- Trees where the aerial photo shows crowns and the map has none; palms, shade trees and deeper greens in the tropics.
+- The sea is levelled at 0 m, and the gaps of the national terrain models at the coast and borders are filled.
+- By the French border, the other side gets OpenStreetMap's buildings and roads.
+
+**World**
+- Sky, haze, sun and shadows fitted to the size and the latitude of the place: the border of the terrain fades into the sky.
+
+**Fixes**
+- Stray pixels in the worldwide terrain tiles no longer dig holes or raise spikes.
+- Blank or plain-colour aerial photos outside a national service's coverage fall through to the next source.
+
 ## v1.0.1 (2026-11-25)
 
 **Fix**

@@ -73,6 +73,7 @@ export class FogComponent extends Component3D<FogComponentData> {
 
     this._fog.near = this.data.near;
     this._fog.far = this.data.far;
+    Shared.fogEdge.value.set(this.data.edgeNear ?? 0, this.data.edgeFar ?? 0);
 
     if (opts.prev.fadeColor !== this.data.fadeColor) {
       this._fog.fogFadeColor.set(this.data.fadeColor);
@@ -97,5 +98,6 @@ export class FogComponent extends Component3D<FogComponentData> {
     this._fog = null;
 
     this.space.scene.fog = null;
+    Shared.fogEdge.value.set(0, 0);
   }
 }

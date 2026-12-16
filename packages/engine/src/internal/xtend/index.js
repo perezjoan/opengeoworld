@@ -35,6 +35,7 @@ function applyFogUniforms(shader, material) {
     shader.uniforms.fogTexture = Shared.fogTexture;
     shader.uniforms.fogTextureEnabled = Shared.fogTextureEnabled;
     shader.uniforms.fogTextureCubeUVSize = Shared.fogTextureCubeUVSize;
+    shader.uniforms.fogEdge = Shared.fogEdge;
 }
 
 function installGlobalFogUniformPatch() {

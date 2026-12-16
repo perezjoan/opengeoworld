@@ -117,4 +117,16 @@ export interface LightingComponentData extends Component3DData {
    * Valid range: `[500, 4000]`. Defaults to `500`.
    */
   size?: number;
+
+  /** Sun colour ("#rrggbb"). Defaults to white. */
+  color?: string;
+
+  /** Ambient strength (multiplied by PI). Defaults to 0.5. */
+  ambient?: number;
+
+  /** Renderer tone mapping: "none" (default), "neutral", "aces" or "agx". */
+  toneMapping?: "none" | "neutral" | "aces" | "agx";
+
+  /** Tone mapping exposure. Defaults to 1. */
+  exposure?: number;
 }

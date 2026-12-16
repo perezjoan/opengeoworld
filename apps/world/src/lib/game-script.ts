@@ -18,11 +18,15 @@ import {
   createMoverAnimStateMachine,
 } from "@opengeoworld/engine/controls";
 import type { MoverAnimLocomotionState } from "@opengeoworld/engine/controls";
+import * as THREE from "three";
 import { Vector3 } from "three";
 import { createDrone, type Drone } from "@/lib/drone";
 import { createWater, type Water } from "@/lib/water";
+// people walking and cars driving: the same module as the web app's preview (plain JS, takes our three.js)
+import { createTraffic } from "../../../web/src/traffic.js";
 import { createGame, BASE_PATH } from "@/lib/utils";
 import { loadCurrentPlace } from "@/lib/place";
+import { polishSpace } from "@/lib/look";
 import { gameStore, setStarted, setPaused, setFlying } from "@/lib/game-store";
 
 // --- Input definitions ---
@@ -175,6 +179,7 @@ export class GameScript {
   private postTimer = 0;
   private drone: Drone | null = null;
   private water: Water | null = null;
+  private traffic: ReturnType<typeof createTraffic> | null = null;
   private startInDrone = false;
   private overviewDone = false;
   private holdStart: { position: Vector3; steps: number } | null = null;
@@ -194,6 +199,7 @@ export class GameScript {
     if (!place) console.info("[world] no place saved yet: build one in the web app first");
     const { space, reveal } = await createGame({ baseUrl: BASE_PATH, place });
     this.space = space;
+    polishSpace(space);
 
     // Components are immediately available after await
     this._player = this.space.components.byId("player") as AvatarComponent;
@@ -213,6 +219,13 @@ export class GameScript {
     // Animated water for the place's rivers and lakes
     this.water = createWater(place?.meta.water ?? [], `${BASE_PATH}/engine-assets`);
     this.space.add(this.water.object);
+
+    // Walkers on the sidewalks and cars on the roads (counts from the population density)
+    const t = place?.meta.traffic;
+    if (t && (t.people || t.cars || t.park)) {
+      this.traffic = createTraffic(THREE, t, { people: t.people, cars: t.cars, park: t.park ?? 0 });
+      this.space.add(this.traffic.object);
+    }
     this.startInDrone = !!place && place.meta.start !== "walk";
 
     // Camera rig
@@ -320,6 +333,8 @@ export class GameScript {
 
     this.animStateMachine?.dispose();
     this.animStateMachine = null;
+    this.traffic?.dispose();
+    this.traffic = null;
     this.mover?.dispose();
     this.mover = null;
     this.cameraRig?.dispose();
@@ -484,6 +499,7 @@ export class GameScript {
       this.drone.update(dt, this._player.position, dir ? Math.atan2(dir.x, dir.z) : 0);
     }
     this.water?.update(dt);
+    if (this.traffic && Camera.current) this.traffic.update(dt, Camera.current);
   };
 
   onDispose = () => {

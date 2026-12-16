@@ -5,101 +5,970 @@
    {
     "file": "stone-1.jpg",
     "aspect": 0.92,
-    "mean": "#cdc4b6"
+    "mean": "#cdc4b6",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "stone-2.jpg",
     "aspect": 0.944,
-    "mean": "#d4c8b2"
+    "mean": "#d4c8b2",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "stone-3.jpg",
     "aspect": 0.631,
-    "mean": "#c5c2bb"
+    "mean": "#c5c2bb",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "stone-4.jpg",
     "aspect": 0.842,
-    "mean": "#cac6c4"
+    "mean": "#cac6c4",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "stone-5.jpg",
     "aspect": 0.776,
-    "mean": "#a79d62"
+    "mean": "#a79d62",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "stone-6.jpg",
     "aspect": 0.794,
-    "mean": "#a3a160"
+    "mean": "#a3a160",
+    "regions": [
+     "weu"
+    ]
+   },
+   {
+    "file": "stone-nam-1a.jpg",
+    "aspect": 0.73,
+    "mean": "#856052",
+    "regions": [
+     "nam"
+    ],
+    "maxH": 20
+   },
+   {
+    "file": "stone-nam-1b.jpg",
+    "aspect": 0.67,
+    "mean": "#856356",
+    "regions": [
+     "nam"
+    ],
+    "maxH": 20
+   },
+   {
+    "file": "stone-mena-1a.jpg",
+    "aspect": 0.931,
+    "mean": "#ddd3c3",
+    "regions": [
+     "lev",
+     "mena"
+    ]
+   },
+   {
+    "file": "stone-mena-1b.jpg",
+    "aspect": 1.01,
+    "mean": "#e5dbcb",
+    "regions": [
+     "lev",
+     "mena"
+    ]
+   },
+   {
+    "file": "stone-est-1.jpg",
+    "aspect": 0.936,
+    "mean": "#d1bfab",
+    "regions": [
+     "est"
+    ]
+   },
+   {
+    "file": "stone-sas-1.jpg",
+    "aspect": 0.552,
+    "mean": "#c1887d",
+    "regions": [
+     "sas"
+    ],
+    "heritage": true
+   },
+   {
+    "file": "stone-cen-1a.jpg",
+    "aspect": 0.658,
+    "mean": "#a76e5f",
+    "regions": [
+     "cen",
+     "nrd"
+    ]
+   },
+   {
+    "file": "stone-cen-1b.jpg",
+    "aspect": 0.611,
+    "mean": "#ae6e5e",
+    "regions": [
+     "cen",
+     "nrd"
+    ]
+   },
+   {
+    "file": "stone-nor-1a.jpg",
+    "aspect": 0.767,
+    "mean": "#e4c79a",
+    "regions": [
+     "nor"
+    ],
+    "maxH": 16
+   },
+   {
+    "file": "stone-nor-1b.jpg",
+    "aspect": 0.652,
+    "mean": "#e2c998",
+    "regions": [
+     "nor"
+    ],
+    "maxH": 16
+   },
+   {
+    "file": "stone-oce-1a.jpg",
+    "aspect": 0.589,
+    "mean": "#bd914b",
+    "regions": [
+     "oce"
+    ]
+   },
+   {
+    "file": "stone-oce-1b.jpg",
+    "aspect": 0.639,
+    "mean": "#aa7e51",
+    "regions": [
+     "oce"
+    ]
+   },
+   {
+    "file": "stone-sth-1a.jpg",
+    "aspect": 0.853,
+    "mean": "#d9b485",
+    "regions": [
+     "sth"
+    ]
+   },
+   {
+    "file": "stone-sth-1b.jpg",
+    "aspect": 0.847,
+    "mean": "#e1bb8f",
+    "regions": [
+     "sth"
+    ]
+   },
+   {
+    "file": "stone-chn-1a.jpg",
+    "aspect": 0.619,
+    "mean": "#a8aeaf",
+    "regions": [
+     "chn",
+     "jpk",
+     "sea"
+    ]
+   },
+   {
+    "file": "stone-chn-1b.jpg",
+    "aspect": 0.778,
+    "mean": "#9ea1a6",
+    "regions": [
+     "chn",
+     "jpk",
+     "sea"
+    ]
+   },
+   {
+    "file": "stone-mena-2a.jpg",
+    "aspect": 0.873,
+    "mean": "#a2a3a0",
+    "regions": [
+     "lev",
+     "mena"
+    ]
+   },
+   {
+    "file": "stone-mena-2b.jpg",
+    "aspect": 0.851,
+    "mean": "#c1beb7",
+    "regions": [
+     "lev",
+     "mena"
+    ]
    }
   ],
   "render": [
    {
     "file": "render-1.jpg",
     "aspect": 0.879,
-    "mean": "#a8a06d"
+    "mean": "#a8a06d",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "render-2.jpg",
     "aspect": 0.882,
-    "mean": "#9d9f51"
+    "mean": "#9d9f51",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "render-3.jpg",
     "aspect": 0.871,
-    "mean": "#dbbca2"
+    "mean": "#dbbca2",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "render-4.jpg",
     "aspect": 0.886,
-    "mean": "#d6ad95"
+    "mean": "#d6ad95",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "render-5.jpg",
     "aspect": 0.861,
-    "mean": "#eae9e4"
+    "mean": "#eae9e4",
+    "regions": [
+     "weu",
+     "sth",
+     "est",
+     "cen"
+    ]
    },
    {
     "file": "render-6.jpg",
     "aspect": 0.96,
-    "mean": "#ece8df"
+    "mean": "#ece8df",
+    "regions": [
+     "weu",
+     "sth",
+     "est",
+     "cen"
+    ]
    },
    {
     "file": "render-7.jpg",
     "aspect": 0.925,
-    "mean": "#cd7051"
+    "mean": "#cd7051",
+    "regions": [
+     "weu",
+     "sth"
+    ]
+   },
+   {
+    "file": "render-nor-1a.jpg",
+    "aspect": 0.607,
+    "mean": "#b8c2cb",
+    "regions": [
+     "cen"
+    ],
+    "maxH": 24
+   },
+   {
+    "file": "render-nor-1b.jpg",
+    "aspect": 0.635,
+    "mean": "#b8c2cd",
+    "regions": [
+     "cen"
+    ],
+    "maxH": 24
+   },
+   {
+    "file": "render-sth-1a.jpg",
+    "aspect": 0.87,
+    "mean": "#ebba92",
+    "regions": [
+     "sth"
+    ]
+   },
+   {
+    "file": "render-sth-1b.jpg",
+    "aspect": 0.845,
+    "mean": "#eab48f",
+    "regions": [
+     "sth"
+    ]
+   },
+   {
+    "file": "render-sth-2a.jpg",
+    "aspect": 0.768,
+    "mean": "#ddd3c5",
+    "regions": [
+     "sth",
+     "sco"
+    ]
+   },
+   {
+    "file": "render-sth-2b.jpg",
+    "aspect": 0.861,
+    "mean": "#ded4ca",
+    "regions": [
+     "sth",
+     "sco"
+    ]
+   },
+   {
+    "file": "render-est-1a.jpg",
+    "aspect": 0.657,
+    "mean": "#bbb9b2",
+    "regions": [
+     "est"
+    ],
+    "maxH": 24
+   },
+   {
+    "file": "render-est-1b.jpg",
+    "aspect": 0.574,
+    "mean": "#baaeb0",
+    "regions": [
+     "est"
+    ],
+    "maxH": 24
+   },
+   {
+    "file": "render-lat-1a.jpg",
+    "aspect": 0.896,
+    "mean": "#e8ba20",
+    "regions": [
+     "lat"
+    ],
+    "maxH": 15,
+    "weight": 0.5
+   },
+   {
+    "file": "render-lat-2a.jpg",
+    "aspect": 0.939,
+    "mean": "#1ad1d5",
+    "regions": [
+     "lat"
+    ],
+    "weight": 0.4
+   },
+   {
+    "file": "render-lat-2b.jpg",
+    "aspect": 0.935,
+    "mean": "#21cedc",
+    "regions": [
+     "lat"
+    ],
+    "weight": 0.4
+   },
+   {
+    "file": "render-mena-1a.jpg",
+    "aspect": 0.643,
+    "mean": "#cea981",
+    "regions": [
+     "mena",
+     "glf"
+    ]
+   },
+   {
+    "file": "render-mena-1b.jpg",
+    "aspect": 0.72,
+    "mean": "#d1af8b",
+    "regions": [
+     "mena",
+     "glf"
+    ]
+   },
+   {
+    "file": "render-mena-2a.jpg",
+    "aspect": 0.621,
+    "mean": "#efeff1",
+    "regions": [
+     "mgh"
+    ]
+   },
+   {
+    "file": "render-mena-2b.jpg",
+    "aspect": 0.703,
+    "mean": "#ececee",
+    "regions": [
+     "mgh"
+    ]
+   },
+   {
+    "file": "render-afr-1a.jpg",
+    "aspect": 0.96,
+    "mean": "#d1c4ab",
+    "regions": [
+     "afr"
+    ]
+   },
+   {
+    "file": "render-afr-1b.jpg",
+    "aspect": 0.848,
+    "mean": "#cebca4",
+    "regions": [
+     "afr"
+    ]
+   },
+   {
+    "file": "render-sea-1a.jpg",
+    "aspect": 0.46,
+    "mean": "#9dafa5",
+    "regions": [
+     "sea"
+    ],
+    "maxH": 15
+   },
+   {
+    "file": "render-sea-1b.jpg",
+    "aspect": 0.393,
+    "mean": "#a4a296",
+    "regions": [
+     "sea"
+    ],
+    "maxH": 15
+   },
+   {
+    "file": "render-chn-1a.jpg",
+    "aspect": 0.901,
+    "mean": "#c3b09d",
+    "regions": [
+     "chn"
+    ]
+   },
+   {
+    "file": "render-chn-1b.jpg",
+    "aspect": 1.178,
+    "mean": "#bea997",
+    "regions": [
+     "chn"
+    ]
+   },
+   {
+    "file": "render-jpk-1a.jpg",
+    "aspect": 1.588,
+    "mean": "#b7b2a4",
+    "regions": [
+     "jpk"
+    ]
+   },
+   {
+    "file": "render-jpk-1b.jpg",
+    "aspect": 1.469,
+    "mean": "#a9a69f",
+    "regions": [
+     "jpk"
+    ]
+   },
+   {
+    "file": "render-nor-2.jpg",
+    "aspect": 0.894,
+    "mean": "#dfa64f",
+    "regions": [
+     "nrd",
+     "cen"
+    ]
+   },
+   {
+    "file": "render-sth-3.jpg",
+    "aspect": 0.815,
+    "mean": "#8596a8",
+    "regions": [
+     "prt"
+    ]
+   },
+   {
+    "file": "render-nam-1.jpg",
+    "aspect": 1.073,
+    "mean": "#cebda6",
+    "regions": [
+     "nam"
+    ]
+   },
+   {
+    "file": "render-sas-1.jpg",
+    "aspect": 0.888,
+    "mean": "#d7afb1",
+    "regions": [
+     "sas"
+    ]
+   },
+   {
+    "file": "render-oce-1.jpg",
+    "aspect": 0.507,
+    "mean": "#e9ebf0",
+    "regions": [
+     "oce"
+    ]
+   },
+   {
+    "file": "render-afr-2a.jpg",
+    "aspect": 1.226,
+    "mean": "#c2bdc1",
+    "regions": [
+     "afr"
+    ]
+   },
+   {
+    "file": "render-afr-2b.jpg",
+    "aspect": 0.799,
+    "mean": "#bd9287",
+    "regions": [
+     "afr"
+    ]
+   },
+   {
+    "file": "render-nam-2a.jpg",
+    "aspect": 1.164,
+    "mean": "#ebcab6",
+    "regions": [
+     "sbl"
+    ]
+   },
+   {
+    "file": "render-nam-2b.jpg",
+    "aspect": 0.922,
+    "mean": "#efcfbc",
+    "regions": [
+     "sbl"
+    ]
+   },
+   {
+    "file": "render-oce-2a.jpg",
+    "aspect": 0.602,
+    "mean": "#a5968b",
+    "regions": [
+     "oce"
+    ],
+    "maxH": 14
+   },
+   {
+    "file": "render-oce-2b.jpg",
+    "aspect": 0.659,
+    "mean": "#e7dece",
+    "regions": [
+     "oce"
+    ],
+    "maxH": 14
+   },
+   {
+    "file": "render-sas-3a.jpg",
+    "aspect": 0.747,
+    "mean": "#a7cbe0",
+    "regions": [
+     "sas"
+    ]
+   },
+   {
+    "file": "render-sas-3b.jpg",
+    "aspect": 0.85,
+    "mean": "#86a2ad",
+    "regions": [
+     "sas"
+    ]
+   },
+   {
+    "file": "render-sas-2.jpg",
+    "aspect": 0.726,
+    "mean": "#97a981",
+    "regions": [
+     "sas"
+    ]
+   },
+   {
+    "file": "render-lat-4a.jpg",
+    "aspect": 0.878,
+    "mean": "#dfbca5",
+    "regions": [
+     "lat"
+    ]
+   },
+   {
+    "file": "render-lat-4b.jpg",
+    "aspect": 0.882,
+    "mean": "#e9bdb0",
+    "regions": [
+     "lat"
+    ]
+   },
+   {
+    "file": "render-nam-3a.jpg",
+    "aspect": 1.007,
+    "mean": "#e2e3e6",
+    "regions": [
+     "sbl"
+    ]
+   },
+   {
+    "file": "render-nam-3b.jpg",
+    "aspect": 1.082,
+    "mean": "#ebebeb",
+    "regions": [
+     "sbl"
+    ]
+   },
+   {
+    "file": "render-nor-3a.jpg",
+    "aspect": 0.689,
+    "mean": "#e3ded4",
+    "regions": [
+     "nor"
+    ],
+    "maxH": 18
+   },
+   {
+    "file": "render-nor-3b.jpg",
+    "aspect": 0.59,
+    "mean": "#e2ddd3",
+    "regions": [
+     "nor"
+    ],
+    "maxH": 18
+   },
+   {
+    "file": "render-nrd-1a.jpg",
+    "aspect": 0.655,
+    "mean": "#c5d2c4",
+    "regions": [
+     "nrd"
+    ]
+   },
+   {
+    "file": "render-nrd-1b.jpg",
+    "aspect": 0.647,
+    "mean": "#bdcbb5",
+    "regions": [
+     "nrd"
+    ]
+   },
+   {
+    "file": "render-nrd-2a.jpg",
+    "aspect": 0.631,
+    "mean": "#e3b5b6",
+    "regions": [
+     "nrd"
+    ]
+   },
+   {
+    "file": "render-nrd-2b.jpg",
+    "aspect": 0.658,
+    "mean": "#e0b2b0",
+    "regions": [
+     "nrd"
+    ]
+   },
+   {
+    "file": "render-mena-3a.jpg",
+    "aspect": 0.664,
+    "mean": "#a37f5d",
+    "regions": [
+     "mena"
+    ]
+   },
+   {
+    "file": "render-mena-3b.jpg",
+    "aspect": 0.84,
+    "mean": "#b99775",
+    "regions": [
+     "mena"
+    ]
+   },
+   {
+    "file": "render-mena-4a.jpg",
+    "aspect": 0.845,
+    "mean": "#e99b6c",
+    "regions": [
+     "mgh"
+    ],
+    "maxH": 12
+   },
+   {
+    "file": "render-mena-4b.jpg",
+    "aspect": 0.778,
+    "mean": "#eba47c",
+    "regions": [
+     "mgh"
+    ],
+    "maxH": 12
+   },
+   {
+    "file": "render-sea-3a.jpg",
+    "aspect": 1.267,
+    "mean": "#e7e1db",
+    "regions": [
+     "sea"
+    ]
+   },
+   {
+    "file": "render-sea-3b.jpg",
+    "aspect": 1.254,
+    "mean": "#e5e4de",
+    "regions": [
+     "sea"
+    ]
+   },
+   {
+    "file": "render-sea-4a.jpg",
+    "aspect": 0.669,
+    "mean": "#d3dae2",
+    "regions": [
+     "vnm"
+    ],
+    "maxH": 20
+   },
+   {
+    "file": "render-sea-4b.jpg",
+    "aspect": 0.825,
+    "mean": "#97a5b3",
+    "regions": [
+     "vnm"
+    ],
+    "maxH": 20
+   },
+   {
+    "file": "render-lat-3.jpg",
+    "aspect": 1.319,
+    "mean": "#d2c1aa",
+    "regions": [
+     "lat",
+     "sco"
+    ]
+   },
+   {
+    "file": "render-vnm-2a.jpg",
+    "aspect": 0.648,
+    "mean": "#d7cda6",
+    "regions": [
+     "vnm"
+    ]
+   },
+   {
+    "file": "render-vnm-2b.jpg",
+    "aspect": 0.641,
+    "mean": "#c7bb9e",
+    "regions": [
+     "vnm"
+    ]
+   },
+   {
+    "file": "render-vnm-1.jpg",
+    "aspect": 0.62,
+    "mean": "#d89946",
+    "regions": [
+     "vnm"
+    ]
    }
   ],
   "brick": [
    {
     "file": "brick-1.jpg",
     "aspect": 0.9,
-    "mean": "#9c6e56"
+    "mean": "#9c6e56",
+    "regions": [
+     "weu",
+     "nor",
+     "cen"
+    ]
    },
    {
     "file": "brick-2.jpg",
     "aspect": 0.865,
-    "mean": "#a35d40"
+    "mean": "#a35d40",
+    "regions": [
+     "weu",
+     "nor",
+     "cen"
+    ]
    },
    {
     "file": "brick-3.jpg",
     "aspect": 0.86,
-    "mean": "#9c7d55"
+    "mean": "#9c7d55",
+    "regions": [
+     "weu",
+     "nor",
+     "cen",
+     "est"
+    ]
    },
    {
     "file": "brick-4.jpg",
     "aspect": 0.84,
-    "mean": "#9d8453"
+    "mean": "#9d8453",
+    "regions": [
+     "weu",
+     "nor",
+     "cen",
+     "est"
+    ]
    },
    {
     "file": "brick-5.jpg",
     "aspect": 0.884,
-    "mean": "#c29b9b"
+    "mean": "#c29b9b",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "brick-6.jpg",
     "aspect": 0.875,
-    "mean": "#bca1a4"
+    "mean": "#bca1a4",
+    "regions": [
+     "weu"
+    ]
+   },
+   {
+    "file": "brick-nor-1a.jpg",
+    "aspect": 0.615,
+    "mean": "#ad9978",
+    "regions": [
+     "nor"
+    ]
+   },
+   {
+    "file": "brick-nor-1b.jpg",
+    "aspect": 0.622,
+    "mean": "#ac9671",
+    "regions": [
+     "nor"
+    ]
+   },
+   {
+    "file": "brick-nor-3a.jpg",
+    "aspect": 0.626,
+    "mean": "#5a3d38",
+    "regions": [
+     "nor",
+     "cen",
+     "nrd"
+    ]
+   },
+   {
+    "file": "brick-nor-3b.jpg",
+    "aspect": 0.614,
+    "mean": "#5e3d3c",
+    "regions": [
+     "nor",
+     "cen",
+     "nrd"
+    ]
+   },
+   {
+    "file": "brick-nam-1.jpg",
+    "aspect": 0.995,
+    "mean": "#8f5141",
+    "regions": [
+     "nam"
+    ]
+   },
+   {
+    "file": "brick-lat-1.jpg",
+    "aspect": 0.734,
+    "mean": "#ac8359",
+    "regions": [
+     "lat"
+    ]
+   },
+   {
+    "file": "brick-mena-1.jpg",
+    "aspect": 0.623,
+    "mean": "#845f4f",
+    "regions": [
+     "mena"
+    ]
+   },
+   {
+    "file": "brick-chn-1.jpg",
+    "aspect": 0.781,
+    "mean": "#948b8a",
+    "regions": [
+     "chn"
+    ]
+   },
+   {
+    "file": "brick-nam-2a.jpg",
+    "aspect": 1.528,
+    "mean": "#bdad7d",
+    "regions": [
+     "nam"
+    ]
+   },
+   {
+    "file": "brick-nam-2b.jpg",
+    "aspect": 1.553,
+    "mean": "#c4b184",
+    "regions": [
+     "nam"
+    ]
+   },
+   {
+    "file": "brick-nam-3a.jpg",
+    "aspect": 1.407,
+    "mean": "#54403b",
+    "regions": [
+     "nam"
+    ]
+   },
+   {
+    "file": "brick-nam-3b.jpg",
+    "aspect": 1.337,
+    "mean": "#503d39",
+    "regions": [
+     "nam"
+    ]
+   },
+   {
+    "file": "brick-oce-1.jpg",
+    "aspect": 0.989,
+    "mean": "#bfb28f",
+    "regions": [
+     "oce"
+    ]
+   },
+   {
+    "file": "brick-oce-2a.jpg",
+    "aspect": 1.352,
+    "mean": "#996953",
+    "regions": [
+     "oce"
+    ]
+   },
+   {
+    "file": "brick-oce-2b.jpg",
+    "aspect": 1.409,
+    "mean": "#9f6b55",
+    "regions": [
+     "oce"
+    ]
+   },
+   {
+    "file": "brick-jpk-1a.jpg",
+    "aspect": 0.847,
+    "mean": "#977362",
+    "regions": [
+     "kor"
+    ]
+   },
+   {
+    "file": "brick-jpk-1b.jpg",
+    "aspect": 0.883,
+    "mean": "#a37264",
+    "regions": [
+     "kor"
+    ]
    }
   ],
   "modern": [
@@ -133,12 +1002,137 @@
    {
     "file": "concrete-1.jpg",
     "aspect": 0.849,
-    "mean": "#b3afa9"
+    "mean": "#b3afa9",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "concrete-2.jpg",
     "aspect": 1.471,
     "mean": "#8b9ca7"
+   },
+   {
+    "file": "concrete-lat-1a.jpg",
+    "aspect": 1.302,
+    "mean": "#b3b5b8",
+    "regions": [
+     "lat"
+    ]
+   },
+   {
+    "file": "concrete-lat-1b.jpg",
+    "aspect": 1.101,
+    "mean": "#979da1",
+    "regions": [
+     "lat"
+    ]
+   },
+   {
+    "file": "concrete-afr-1a.jpg",
+    "aspect": 0.895,
+    "mean": "#9c9c98",
+    "regions": [
+     "afr"
+    ]
+   },
+   {
+    "file": "concrete-afr-1b.jpg",
+    "aspect": 0.625,
+    "mean": "#a0a09f",
+    "regions": [
+     "afr"
+    ]
+   },
+   {
+    "file": "concrete-chn-1a.jpg",
+    "aspect": 0.906,
+    "mean": "#bfc0c0",
+    "regions": [
+     "chn"
+    ]
+   },
+   {
+    "file": "concrete-chn-1b.jpg",
+    "aspect": 0.902,
+    "mean": "#d4d5d5",
+    "regions": [
+     "chn"
+    ]
+   },
+   {
+    "file": "concrete-sth-1.jpg",
+    "aspect": 0.974,
+    "mean": "#aeac9d",
+    "regions": [
+     "sth"
+    ]
+   },
+   {
+    "file": "concrete-est-2.jpg",
+    "aspect": 1.701,
+    "mean": "#c4dbb5",
+    "regions": [
+     "est"
+    ],
+    "weight": 0.4
+   },
+   {
+    "file": "concrete-sas-1.jpg",
+    "aspect": 0.79,
+    "mean": "#a4a6a6",
+    "regions": [
+     "sas"
+    ]
+   },
+   {
+    "file": "concrete-sea-1.jpg",
+    "aspect": 1.021,
+    "mean": "#85989c",
+    "regions": [
+     "sea"
+    ]
+   },
+   {
+    "file": "concrete-jpk-1.jpg",
+    "aspect": 1.259,
+    "mean": "#dedfe1",
+    "regions": [
+     "jpk",
+     "kor"
+    ]
+   },
+   {
+    "file": "concrete-jpk-2.jpg",
+    "aspect": 1.444,
+    "mean": "#c7cbcd",
+    "regions": [
+     "jpk"
+    ]
+   },
+   {
+    "file": "concrete-est-3.jpg",
+    "aspect": 1.717,
+    "mean": "#cfcecb",
+    "regions": [
+     "est"
+    ]
+   },
+   {
+    "file": "concrete-nam-1.jpg",
+    "aspect": 0.841,
+    "mean": "#d5d4d9",
+    "regions": [
+     "nam"
+    ]
+   },
+   {
+    "file": "concrete-mena-1.jpg",
+    "aspect": 1.189,
+    "mean": "#e2dcd7",
+    "regions": [
+     "glf"
+    ]
    }
   ],
   "industrial": [
@@ -163,37 +1157,59 @@
     "file": "house-render-1.jpg",
     "aspect": 1.173,
     "mean": "#c5b49c",
-    "material": "render"
+    "material": "render",
+    "regions": [
+     "weu",
+     "cen"
+    ]
    },
    {
     "file": "house-render-2.jpg",
     "aspect": 1.209,
     "mean": "#c4b092",
-    "material": "render"
+    "material": "render",
+    "regions": [
+     "weu",
+     "cen"
+    ]
    },
    {
     "file": "house-render-3.jpg",
     "aspect": 1.015,
     "mean": "#eaeaea",
-    "material": "render"
+    "material": "render",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "house-render-4.jpg",
     "aspect": 0.988,
     "mean": "#eaeae6",
-    "material": "render"
+    "material": "render",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "house-render-5.jpg",
     "aspect": 1.024,
     "mean": "#f0dcc0",
-    "material": "render"
+    "material": "render",
+    "regions": [
+     "weu",
+     "sth"
+    ]
    },
    {
     "file": "house-render-6.jpg",
     "aspect": 1.079,
     "mean": "#f1dab4",
-    "material": "render"
+    "material": "render",
+    "regions": [
+     "weu",
+     "sth"
+    ]
    },
    {
     "file": "house-render-7.jpg",
@@ -205,25 +1221,482 @@
     "file": "house-brick-1.jpg",
     "aspect": 1.244,
     "mean": "#a96756",
-    "material": "brick"
+    "material": "brick",
+    "regions": [
+     "weu",
+     "nor",
+     "cen"
+    ]
    },
    {
     "file": "house-brick-2.jpg",
     "aspect": 1.179,
     "mean": "#a95b46",
-    "material": "brick"
+    "material": "brick",
+    "regions": [
+     "weu",
+     "nor",
+     "cen"
+    ]
    },
    {
     "file": "house-stone-1.jpg",
     "aspect": 1.035,
     "mean": "#b4995a",
-    "material": "stone"
+    "material": "stone",
+    "regions": [
+     "weu"
+    ]
    },
    {
     "file": "house-wood-1.jpg",
     "aspect": 0.963,
     "mean": "#e6e8ec",
+    "material": "wood",
+    "regions": [
+     "weu",
+     "nam",
+     "oce",
+     "nrd"
+    ]
+   },
+   {
+    "file": "house-wood-nor-1a.jpg",
+    "aspect": 0.798,
+    "mean": "#782521",
+    "regions": [
+     "nrd"
+    ],
     "material": "wood"
+   },
+   {
+    "file": "house-wood-nor-1b.jpg",
+    "aspect": 0.787,
+    "mean": "#76241f",
+    "regions": [
+     "nrd"
+    ],
+    "material": "wood"
+   },
+   {
+    "file": "house-render-sth-1a.jpg",
+    "aspect": 0.983,
+    "mean": "#eaedf3",
+    "regions": [
+     "sth"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-sth-1b.jpg",
+    "aspect": 0.954,
+    "mean": "#f3f3f5",
+    "regions": [
+     "sth"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-est-1a.jpg",
+    "aspect": 0.955,
+    "mean": "#a9c9e3",
+    "regions": [
+     "est"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-est-1b.jpg",
+    "aspect": 1.093,
+    "mean": "#b3d1e9",
+    "regions": [
+     "est"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-nam-1a.jpg",
+    "aspect": 1.044,
+    "mean": "#c7a27e",
+    "regions": [
+     "sbl"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-nam-1b.jpg",
+    "aspect": 1.0,
+    "mean": "#d0a47e",
+    "regions": [
+     "sbl"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-wood-nam-1a.jpg",
+    "aspect": 0.541,
+    "mean": "#8d9398",
+    "regions": [
+     "nam"
+    ],
+    "material": "wood"
+   },
+   {
+    "file": "house-wood-nam-1b.jpg",
+    "aspect": 0.549,
+    "mean": "#aaadb0",
+    "regions": [
+     "nam"
+    ],
+    "material": "wood"
+   },
+   {
+    "file": "house-wood-nam-2a.jpg",
+    "aspect": 1.452,
+    "mean": "#b0cbe1",
+    "regions": [
+     "nam"
+    ],
+    "material": "wood"
+   },
+   {
+    "file": "house-wood-nam-2b.jpg",
+    "aspect": 1.7,
+    "mean": "#b4cfe1",
+    "regions": [
+     "nam"
+    ],
+    "material": "wood"
+   },
+   {
+    "file": "house-render-lat-1a.jpg",
+    "aspect": 0.998,
+    "mean": "#e7bcc8",
+    "regions": [
+     "lat"
+    ],
+    "weight": 0.5,
+    "material": "render"
+   },
+   {
+    "file": "house-render-lat-1b.jpg",
+    "aspect": 1.017,
+    "mean": "#f0c4d1",
+    "regions": [
+     "lat"
+    ],
+    "weight": 0.5,
+    "material": "render"
+   },
+   {
+    "file": "house-render-mena-1a.jpg",
+    "aspect": 1.023,
+    "mean": "#e4ddd1",
+    "regions": [
+     "glf",
+     "lev",
+     "mena"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-mena-1b.jpg",
+    "aspect": 0.995,
+    "mean": "#e8e1d5",
+    "regions": [
+     "glf",
+     "lev",
+     "mena"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-sas-1a.jpg",
+    "aspect": 1.041,
+    "mean": "#f8c72c",
+    "regions": [
+     "sas"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-sas-1b.jpg",
+    "aspect": 1.045,
+    "mean": "#fbc82a",
+    "regions": [
+     "sas"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-chn-1a.jpg",
+    "aspect": 1.017,
+    "mean": "#d8dce0",
+    "regions": [
+     "chn"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-chn-1b.jpg",
+    "aspect": 1.007,
+    "mean": "#e7e8eb",
+    "regions": [
+     "chn"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-jpk-1a.jpg",
+    "aspect": 1.015,
+    "mean": "#babfc4",
+    "regions": [
+     "jpk"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-jpk-1b.jpg",
+    "aspect": 1.336,
+    "mean": "#bdc0c6",
+    "regions": [
+     "jpk"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-brick-oce-1a.jpg",
+    "aspect": 1.005,
+    "mean": "#ecc89f",
+    "regions": [
+     "oce"
+    ],
+    "material": "brick"
+   },
+   {
+    "file": "house-brick-oce-1b.jpg",
+    "aspect": 1.318,
+    "mean": "#bda39c",
+    "regions": [
+     "oce"
+    ],
+    "material": "brick"
+   },
+   {
+    "file": "house-brick-nor-1.jpg",
+    "aspect": 1.732,
+    "mean": "#99614c",
+    "regions": [
+     "nor"
+    ],
+    "material": "brick"
+   },
+   {
+    "file": "house-stone-sth-1.jpg",
+    "aspect": 1.161,
+    "mean": "#e3aa58",
+    "regions": [
+     "sth"
+    ],
+    "material": "stone"
+   },
+   {
+    "file": "house-brick-nam-1.jpg",
+    "aspect": 1.269,
+    "mean": "#895444",
+    "regions": [
+     "nam"
+    ],
+    "material": "brick"
+   },
+   {
+    "file": "house-render-afr-1.jpg",
+    "aspect": 1.633,
+    "mean": "#e1a663",
+    "regions": [
+     "afr"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-sea-1.jpg",
+    "aspect": 1.424,
+    "mean": "#f2ebdb",
+    "regions": [
+     "sea"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-wood-jpk-1.jpg",
+    "aspect": 1.061,
+    "mean": "#61453a",
+    "regions": [
+     "jpk"
+    ],
+    "material": "wood"
+   },
+   {
+    "file": "house-wood-oce-1.jpg",
+    "aspect": 0.867,
+    "mean": "#e6e8eb",
+    "regions": [
+     "oce"
+    ],
+    "material": "wood"
+   },
+   {
+    "file": "house-render-oce-1a.jpg",
+    "aspect": 1.34,
+    "mean": "#cdcbcd",
+    "regions": [
+     "oce"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-oce-1b.jpg",
+    "aspect": 1.475,
+    "mean": "#b8afad",
+    "regions": [
+     "oce"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-est-2a.jpg",
+    "aspect": 1.479,
+    "mean": "#d2c4b4",
+    "regions": [
+     "est"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-est-2b.jpg",
+    "aspect": 1.371,
+    "mean": "#d8c7b3",
+    "regions": [
+     "est"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-nam-2a.jpg",
+    "aspect": 1.056,
+    "mean": "#e9e3d7",
+    "regions": [
+     "sbl"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-nam-2b.jpg",
+    "aspect": 1.008,
+    "mean": "#eee4d3",
+    "regions": [
+     "sbl"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-afr-2a.jpg",
+    "aspect": 1.714,
+    "mean": "#ebecef",
+    "regions": [
+     "afr"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-afr-2b.jpg",
+    "aspect": 0.99,
+    "mean": "#f2f2f2",
+    "regions": [
+     "afr"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-sas-2a.jpg",
+    "aspect": 1.222,
+    "mean": "#d7d8dd",
+    "regions": [
+     "sas"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-sas-2b.jpg",
+    "aspect": 1.007,
+    "mean": "#e0e0e3",
+    "regions": [
+     "sas"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-sea-2a.jpg",
+    "aspect": 1.097,
+    "mean": "#e6e8ed",
+    "regions": [
+     "sea"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-render-sea-2b.jpg",
+    "aspect": 1.017,
+    "mean": "#edeef0",
+    "regions": [
+     "sea"
+    ],
+    "material": "render"
+   },
+   {
+    "file": "house-brick-est-1.jpg",
+    "aspect": 0.946,
+    "mean": "#c47057",
+    "regions": [
+     "est"
+    ],
+    "material": "brick"
+   },
+   {
+    "file": "house-wood-est-1.jpg",
+    "aspect": 1.06,
+    "mean": "#46899e",
+    "regions": [
+     "est"
+    ],
+    "material": "wood"
+   },
+   {
+    "file": "house-brick-kor-1a.jpg",
+    "aspect": 1.224,
+    "mean": "#8f4e3f",
+    "regions": [
+     "kor"
+    ],
+    "material": "brick"
+   },
+   {
+    "file": "house-brick-kor-1b.jpg",
+    "aspect": 1.077,
+    "mean": "#925348",
+    "regions": [
+     "kor"
+    ],
+    "material": "brick"
+   },
+   {
+    "file": "house-render-kor-1.jpg",
+    "aspect": 1.632,
+    "mean": "#869fb0",
+    "regions": [
+     "kor"
+    ],
+    "material": "render"
    }
   ]
  },
@@ -231,42 +1704,62 @@
   {
    "file": "shop-1.jpg",
    "aspect": 1.601,
-   "mean": "#664d4f"
+   "mean": "#664d4f",
+   "regions": [
+    "weu"
+   ]
   },
   {
    "file": "shop-2.jpg",
    "aspect": 1.601,
-   "mean": "#9a7e4f"
+   "mean": "#9a7e4f",
+   "regions": [
+    "weu"
+   ]
   },
   {
    "file": "shop-3.jpg",
    "aspect": 1.601,
-   "mean": "#4a4634"
+   "mean": "#4a4634",
+   "regions": [
+    "weu"
+   ]
   },
   {
    "file": "shop-4.jpg",
    "aspect": 1.601,
-   "mean": "#655139"
+   "mean": "#655139",
+   "regions": [
+    "weu"
+   ]
   },
   {
    "file": "shop-5.jpg",
    "aspect": 1.601,
-   "mean": "#bcc0c9"
+   "mean": "#bcc0c9",
+   "neutral": true
   },
   {
    "file": "shop-6.jpg",
    "aspect": 1.601,
-   "mean": "#c8c6c4"
+   "mean": "#c8c6c4",
+   "neutral": true
   },
   {
    "file": "shop-7.jpg",
    "aspect": 1.601,
-   "mean": "#b7a591"
+   "mean": "#b7a591",
+   "regions": [
+    "weu"
+   ]
   },
   {
    "file": "shop-8.jpg",
    "aspect": 1.601,
-   "mean": "#c6b49d"
+   "mean": "#c6b49d",
+   "regions": [
+    "weu"
+   ]
   },
   {
    "file": "shop-9.jpg",
@@ -277,6 +1770,436 @@
    "file": "shop-10.jpg",
    "aspect": 1.601,
    "mean": "#868d8e"
+  },
+  {
+   "file": "shop-nor-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#314736",
+   "regions": [
+    "nor"
+   ]
+  },
+  {
+   "file": "shop-nor-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#3a5340",
+   "regions": [
+    "nor"
+   ]
+  },
+  {
+   "file": "shop-nor-2a.jpg",
+   "aspect": 1.425,
+   "mean": "#a9a7b4",
+   "regions": [
+    "nor",
+    "cen",
+    "nrd"
+   ]
+  },
+  {
+   "file": "shop-nor-2b.jpg",
+   "aspect": 1.425,
+   "mean": "#b6b8bd",
+   "regions": [
+    "nor",
+    "cen",
+    "nrd"
+   ]
+  },
+  {
+   "file": "shop-sth-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#c7bbad",
+   "regions": [
+    "sth"
+   ]
+  },
+  {
+   "file": "shop-sth-2a.jpg",
+   "aspect": 1.425,
+   "mean": "#a09e8a",
+   "regions": [
+    "sth"
+   ]
+  },
+  {
+   "file": "shop-sth-2b.jpg",
+   "aspect": 1.425,
+   "mean": "#8a947c",
+   "regions": [
+    "sth"
+   ]
+  },
+  {
+   "file": "shop-est-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#a2a4a5",
+   "regions": [
+    "est"
+   ]
+  },
+  {
+   "file": "shop-est-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#a5a5a3",
+   "regions": [
+    "est"
+   ]
+  },
+  {
+   "file": "shop-nam-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#836f64",
+   "regions": [
+    "nam"
+   ]
+  },
+  {
+   "file": "shop-nam-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#7d625f",
+   "regions": [
+    "nam"
+   ]
+  },
+  {
+   "file": "shop-nam-2a.jpg",
+   "aspect": 1.425,
+   "mean": "#c4b5a4",
+   "regions": [
+    "sbl"
+   ]
+  },
+  {
+   "file": "shop-nam-2b.jpg",
+   "aspect": 1.425,
+   "mean": "#c3b19b",
+   "regions": [
+    "sbl"
+   ]
+  },
+  {
+   "file": "shop-lat-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#a9a8a4",
+   "regions": [
+    "lat"
+   ]
+  },
+  {
+   "file": "shop-lat-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#bca59d",
+   "regions": [
+    "lat"
+   ]
+  },
+  {
+   "file": "shop-mena-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#d0c1b1",
+   "regions": [
+    "mena"
+   ]
+  },
+  {
+   "file": "shop-mena-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#dac6b2",
+   "regions": [
+    "mena"
+   ]
+  },
+  {
+   "file": "shop-afr-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#d1a873",
+   "regions": [
+    "afr"
+   ]
+  },
+  {
+   "file": "shop-afr-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#cba368",
+   "regions": [
+    "afr"
+   ]
+  },
+  {
+   "file": "shop-sas-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#b7aca6",
+   "regions": [
+    "sas"
+   ]
+  },
+  {
+   "file": "shop-sas-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#b7aca2",
+   "regions": [
+    "sas"
+   ]
+  },
+  {
+   "file": "shop-sea-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#95918a",
+   "regions": [
+    "sea"
+   ]
+  },
+  {
+   "file": "shop-sea-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#928d86",
+   "regions": [
+    "sea"
+   ]
+  },
+  {
+   "file": "shop-sea-2a.jpg",
+   "aspect": 1.425,
+   "mean": "#b4aca5",
+   "regions": [
+    "sea"
+   ]
+  },
+  {
+   "file": "shop-sea-2b.jpg",
+   "aspect": 1.425,
+   "mean": "#b3a797",
+   "regions": [
+    "sea"
+   ]
+  },
+  {
+   "file": "shop-chn-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#a4806c",
+   "regions": [
+    "chn"
+   ]
+  },
+  {
+   "file": "shop-chn-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#a78879",
+   "regions": [
+    "chn"
+   ]
+  },
+  {
+   "file": "shop-jpk-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#9b8e80",
+   "regions": [
+    "jpk"
+   ]
+  },
+  {
+   "file": "shop-jpk-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#a39884",
+   "regions": [
+    "jpk"
+   ]
+  },
+  {
+   "file": "shop-oce-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#a79685",
+   "regions": [
+    "oce"
+   ]
+  },
+  {
+   "file": "shop-oce-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#ad947e",
+   "regions": [
+    "oce"
+   ]
+  },
+  {
+   "file": "shop-est-2a.jpg",
+   "aspect": 1.425,
+   "mean": "#b5aea6",
+   "regions": [
+    "est"
+   ]
+  },
+  {
+   "file": "shop-est-2b.jpg",
+   "aspect": 1.425,
+   "mean": "#b7afa9",
+   "regions": [
+    "est"
+   ]
+  },
+  {
+   "file": "shop-lat-2a.jpg",
+   "aspect": 1.425,
+   "mean": "#8fac86",
+   "regions": [
+    "lat"
+   ]
+  },
+  {
+   "file": "shop-lat-2b.jpg",
+   "aspect": 1.425,
+   "mean": "#87ad82",
+   "regions": [
+    "lat"
+   ]
+  },
+  {
+   "file": "shop-nor-3a.jpg",
+   "aspect": 1.425,
+   "mean": "#50402f",
+   "regions": [
+    "nor"
+   ]
+  },
+  {
+   "file": "shop-nor-3b.jpg",
+   "aspect": 1.425,
+   "mean": "#525335",
+   "regions": [
+    "nor"
+   ]
+  },
+  {
+   "file": "shop-afr-2a.jpg",
+   "aspect": 1.425,
+   "mean": "#a69488",
+   "regions": [
+    "afr"
+   ]
+  },
+  {
+   "file": "shop-afr-2b.jpg",
+   "aspect": 1.425,
+   "mean": "#a08677",
+   "regions": [
+    "afr"
+   ]
+  },
+  {
+   "file": "shop-chn-2a.jpg",
+   "aspect": 1.425,
+   "mean": "#978162",
+   "regions": [
+    "chn"
+   ]
+  },
+  {
+   "file": "shop-chn-2b.jpg",
+   "aspect": 1.425,
+   "mean": "#987f6d",
+   "regions": [
+    "chn"
+   ]
+  },
+  {
+   "file": "shop-jpk-2a.jpg",
+   "aspect": 1.425,
+   "mean": "#90979a",
+   "regions": [
+    "jpk"
+   ]
+  },
+  {
+   "file": "shop-jpk-2b.jpg",
+   "aspect": 1.425,
+   "mean": "#8f969a",
+   "regions": [
+    "jpk"
+   ]
+  },
+  {
+   "file": "shop-mena-2a.jpg",
+   "aspect": 1.425,
+   "mean": "#afa49c",
+   "regions": [
+    "glf",
+    "mena"
+   ]
+  },
+  {
+   "file": "shop-mena-2b.jpg",
+   "aspect": 1.425,
+   "mean": "#b8aca2",
+   "regions": [
+    "glf",
+    "mena"
+   ]
+  },
+  {
+   "file": "shop-sas-2a.jpg",
+   "aspect": 1.425,
+   "mean": "#b49e84",
+   "regions": [
+    "sas"
+   ]
+  },
+  {
+   "file": "shop-sas-2b.jpg",
+   "aspect": 1.425,
+   "mean": "#b7a37f",
+   "regions": [
+    "sas"
+   ]
+  },
+  {
+   "file": "shop-sea-3a.jpg",
+   "aspect": 1.425,
+   "mean": "#9e947c",
+   "regions": [
+    "sea"
+   ]
+  },
+  {
+   "file": "shop-sea-3b.jpg",
+   "aspect": 1.425,
+   "mean": "#a09a88",
+   "regions": [
+    "sea"
+   ]
+  },
+  {
+   "file": "shop-kor-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#9a98ab",
+   "regions": [
+    "kor"
+   ]
+  },
+  {
+   "file": "shop-kor-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#9a9cb2",
+   "regions": [
+    "kor"
+   ]
+  },
+  {
+   "file": "shop-mgh-1a.jpg",
+   "aspect": 1.425,
+   "mean": "#c5887d",
+   "regions": [
+    "mgh"
+   ]
+  },
+  {
+   "file": "shop-mgh-1b.jpg",
+   "aspect": 1.425,
+   "mean": "#cd847d",
+   "regions": [
+    "mgh"
+   ]
   }
  ],
  "roofs": {
@@ -288,17 +2211,47 @@
   "slate": {
    "file": "roof-slate.jpg",
    "metres": 2.5,
-   "mean": "#36516a"
+   "mean": "#444d56"
   },
   "zinc": {
    "file": "roof-zinc.jpg",
-   "metres": 4.0,
+   "metres": 4,
    "mean": "#b4bbbe"
   },
   "flat": {
    "file": "roof-flat.jpg",
-   "metres": 6.0,
+   "metres": 6,
    "mean": "#babab6"
+  },
+  "shingle": {
+   "file": "roof-shingle.jpg",
+   "metres": 2.0,
+   "mean": "#50555c"
+  },
+  "metal": {
+   "file": "roof-metal.jpg",
+   "metres": 3.0,
+   "mean": "#989ea2"
+  },
+  "kawara": {
+   "file": "roof-kawara.jpg",
+   "metres": 2.5,
+   "mean": "#5f6973"
+  },
+  "greytile": {
+   "file": "roof-greytile.jpg",
+   "metres": 2.5,
+   "mean": "#737370"
+  },
+  "plaintile": {
+   "file": "roof-plaintile.jpg",
+   "metres": 2.0,
+   "mean": "#5d3532"
+  },
+  "seam": {
+   "file": "roof-seam.jpg",
+   "metres": 3.0,
+   "mean": "#2b5749"
   }
  }
 }

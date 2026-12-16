@@ -67,10 +67,11 @@ const distFn = (n, p0, s) => lin(n[0] * s, n[1] * s, -dot(n, p0) * s);
 /**
  * Decide and build the roof of one building.
  * outer: CCW ring [[e,n]…]; holes: rings; shape: 'auto' | 'flat' | 'gabled' | 'hipped' | 'pyramidal' | 'skillion';
- * rise: roof height above the eaves (m, 0 = unknown/flat).
+ * rise: roof height above the eaves (m, 0 = unknown/flat); across: a gabled ridge across the long side
+ * (OSM roof:orientation=across, or measured from lidar) instead of along it.
  * Returns { kind, rise, fns, faces: [{ poly, fn|null }], heightAt(p) (above eaves), wallTop(p0, p1) → [[t, h]…] }.
  */
-export function makeRoof(outer, holes, shape, rise, minFill = 0.8) { // minFill: how box-like a non-convex footprint must be (houses: L-shapes too)
+export function makeRoof(outer, holes, shape, rise, minFill = 0.8, across = false, maxRise = 12) { // minFill: how box-like a non-convex footprint must be (houses: L-shapes too); maxRise: spires go higher
   const flat = (kind = 'flat') => ({ kind, rise: 0, fns: [], faces: [{ poly: outer, fn: null, holes }], heightAt: () => 0, wallTop: () => [[0, 0], [1, 0]] });
   if (shape === 'flat' || holes.length || !(rise > 0.8 || rise < 0)) return flat();
 
@@ -81,7 +82,7 @@ export function makeRoof(outer, holes, shape, rise, minFill = 0.8) { // minFill:
   const convex = area / box.hullArea > 0.97;
   const rectish = area / box.area > minFill;
   if (!convex && !rectish) return flat();
-  rise = Math.min(rise, box.W * 0.7, 12); // no needle roofs
+  rise = Math.min(rise, box.W * (maxRise > 12 ? 0.75 : 0.7), maxRise); // no needle roofs
 
   let kind = shape;
   if (kind === 'auto') kind = box.L / box.W >= 1.8 ? 'gabled' : 'hipped';
@@ -94,6 +95,9 @@ export function makeRoof(outer, holes, shape, rise, minFill = 0.8) { // minFill:
   let fns;
   if (kind === 'skillion') {
     fns = [distFn(v, at(0, -W / 2), rise / W)]; // rises across the short side
+  } else if (kind === 'gabled' && across) { // the ridge across: the gables on the long sides
+    const s = rise / (L / 2);
+    fns = [distFn(u, at(-L / 2, 0), s), distFn(uNeg, at(L / 2, 0), s)];
   } else if (kind === 'gabled') {
     const s = rise / (W / 2);
     fns = [distFn(v, at(0, -W / 2), s), distFn(vNeg, at(0, W / 2), s)];

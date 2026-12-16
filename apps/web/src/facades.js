@@ -3,7 +3,10 @@
 // - Photo library (assets/facades/library.json): several photo tiles per style, generated for this
 //   project and released with it (see assets/facades/README.md). Each tile knows its width/height
 //   ratio, so a bay is as wide as the photo says, and its average colour, so a building with a known
-//   colour gets the closest tile, nudged towards that colour.
+//   colour gets the closest tile, nudged towards that colour. A tile may name the world regions it
+//   belongs to (regions: ['nor', 'est'…], the codes of facadeRegion in geo.js); one without regions
+//   fits anywhere (glass towers, warehouses). A build uses its region's tiles, then its neighbours'
+//   (REGION_FALLBACK), and loads only those.
 // - Drawn tiles (canvas, below): the fallback when the library can't be loaded.
 import * as THREE from 'three';
 
@@ -11,31 +14,73 @@ const LIB_BASE = new URL('../assets/facades/', import.meta.url);
 const STOREY = 3; // metres: the storey height the photo tiles' aspect ratios refer to
 let libPromise = null;
 
-/** Load the photo facade library once (resolves to null if it is missing: drawn tiles are used). */
-export function loadFacadeLibrary() {
-  return (libPromise ??= (async () => {
-    try {
-      const r = await fetch(new URL('library.json', LIB_BASE));
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const lib = await r.json();
-      const loader = new THREE.TextureLoader();
-      const entries = [...Object.values(lib.walls).flat(), ...lib.shops, ...Object.values(lib.roofs)];
-      await Promise.all(entries.map(async (e) => {
-        const t = await loader.loadAsync(new URL(e.file, LIB_BASE).href);
-        t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        t.colorSpace = THREE.SRGBColorSpace;
-        t.anisotropy = 8;
-        t.name = `facade-${e.file.replace(/\.\w+$/, '')}`;
-        t.userData.mimeType = 'image/jpeg';
-        e.texture = t;
-      }));
-      return lib;
-    } catch (err) {
-      console.warn('Photo facade library unavailable, using drawn facades:', err);
-      libPromise = null; // try again next build
-      return null;
-    }
-  })());
+// regions whose tiles stand in when a region has none of a style (a Japanese build asking for brick
+// gets the Chinese brick, then the South-East Asian one…): nearest in building culture first
+// A few regions sit inside a larger one and use its tiles as well as their own: Portugal (its azulejo
+// fronts) in southern Europe, the US Sun Belt (stucco, Spanish Revival) in North America, the Maghreb
+// (Moorish arches, earth render) and the Levant (limestone) and the Gulf (towers, villas) in the Middle East,
+// Vietnam (ochre tube houses) in South-East Asia, Korea (red-brick villas) in Japan & Korea, the Southern
+// Cone (Buenos Aires and Santiago render) in Latin America.
+export const REGION_PARENT = { prt: 'sth', sbl: 'nam', mgh: 'mena', lev: 'mena', glf: 'mena', vnm: 'sea', kor: 'jpk', sco: 'lat' };
+// regions whose tiles stand in when a region has none of a style (after the tiles for anywhere): the
+// nearest in building culture first
+export const REGION_FALLBACK = {
+  weu: ['nor', 'sth'], nor: ['cen', 'weu'], cen: ['nor', 'est', 'weu'], nrd: ['cen', 'nor'], sth: ['weu', 'mena'], est: ['cen', 'nor'],
+  nam: ['nor', 'weu'], sbl: ['lat', 'sth'], oce: ['sbl', 'nam', 'nor'], lat: ['sth', 'mena', 'afr'], mena: ['sth', 'lat'],
+  afr: ['lat', 'mena', 'sas'], sas: ['mena', 'sea', 'afr'], sea: ['chn', 'sas'], chn: ['jpk', 'sea'], jpk: ['chn', 'sea'],
+};
+const lookup = (table, region) => table[region] ?? table[REGION_PARENT[region]];
+// the regions where the library's European look (brick, dressed stone, render with shutters) is the
+// default; elsewhere unknown walls are painted concrete and attached rows get shops (shophouses)
+const WESTERN = new Set(['weu', 'nor', 'cen', 'nrd', 'sth', 'prt', 'est', 'nam', 'sbl', 'oce']);
+export const westernRegion = (region) => WESTERN.has(region);
+const ownOf = (region) => [region, REGION_PARENT[region]].filter(Boolean);
+const chainOf = (region) => [...ownOf(region), ...(lookup(REGION_FALLBACK, region) || [])];
+/** the entries of a list for a region: its own (two or more: only those; fewer: with its parent's),
+ *  else those for anywhere (a neutral glass tower or brutalist block rather than a neighbour's period
+ *  facade), else the nearest neighbour's, else all */
+function forRegion(list, region) {
+  if (!list?.length || !region) return list;
+  const leaf = list.filter((e) => e.regions?.includes(region));
+  if (leaf.length >= 2) return leaf;
+  const mine = ownOf(region), own = list.filter((e) => e.regions?.some((r) => mine.includes(r)));
+  if (own.length) return own;
+  const any = list.filter((e) => !e.regions);
+  if (any.length) return any;
+  for (const r of lookup(REGION_FALLBACK, region) || []) { const near = list.filter((e) => e.regions?.includes(r)); if (near.length) return near; }
+  return list;
+}
+const textureCache = new Map();
+function loadTexture(e) {
+  return (textureCache.get(e.file) ?? (textureCache.set(e.file, new THREE.TextureLoader().loadAsync(new URL(e.file, LIB_BASE).href).then((t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    t.name = `facade-${e.file.replace(/\.\w+$/, '')}`;
+    t.userData.mimeType = 'image/jpeg';
+    return t;
+  })), textureCache.get(e.file)));
+}
+
+/**
+ * Load the photo facade library for a region (facadeRegion in geo.js): the list once, then the tiles
+ * that region can use (its own, its neighbours', those for anywhere). Resolves to null if the library
+ * is missing (drawn tiles are used). The result's walls/shops hold only the entries with a texture.
+ */
+export async function loadFacadeLibrary(region = 'weu') {
+  try {
+    const all = await (libPromise ??= fetch(new URL('library.json', LIB_BASE)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }));
+    const chain = chainOf(region), usable = (e) => !e.regions || e.regions.some((r) => chain.includes(r));
+    const walls = Object.fromEntries(Object.entries(all.walls).map(([k, v]) => [k, v.filter(usable)]));
+    const shops = all.shops.filter(usable);
+    const entries = [...Object.values(walls).flat(), ...shops, ...Object.values(all.roofs)];
+    await Promise.all(entries.map(async (e) => { e.texture = await loadTexture(e); }));
+    return { ...all, walls, shops, region };
+  } catch (err) {
+    console.warn('Photo facade library unavailable, using drawn facades:', err);
+    libPromise = null; textureCache.clear(); // try again next build
+    return null;
+  }
 }
 
 const T = 256; // tile size in pixels
@@ -162,8 +207,53 @@ export const STYLES = {
   industrial: { bay: 5.0, tints: ['#d2d6db', '#c4cad0', '#ddd8ce'], roofKind: 'zinc' },
   house: { bay: 3.8, tints: ['#efe3cc', '#f6f1e8', '#e8d6bb'], roofKind: 'tiles' },
 };
+// The usual pitched-roof covering of a region, when the data doesn't say: [kind, share] picked with a
+// stable random number (the first whose cumulated share passes it), else the style's own.
+const REGION_ROOF = {
+  nor: [['plaintile', 0.8], ['slate', 0.2]], cen: [['plaintile', 0.8], ['slate', 0.2]], nrd: [['seam', 0.5], ['plaintile', 0.3], ['slate', 0.2]],
+  sth: [['tiles', 1]], est: [['plaintile', 0.55], ['seam', 0.45]], nam: [['shingle', 1]], sbl: [['shingle', 0.7], ['tiles', 0.3]],
+  oce: [['metal', 0.5], ['tiles', 0.5]], lat: [['tiles', 0.65], ['metal', 0.35]], mena: [['tiles', 1]], afr: [['metal', 0.8], ['tiles', 0.2]],
+  sas: [['metal', 0.6], ['tiles', 0.4]], sea: [['metal', 0.5], ['tiles', 0.5]], chn: [['greytile', 1]], jpk: [['kawara', 0.7], ['seam', 0.3]],
+  kor: [['greytile', 0.5], ['seam', 0.5]],
+};
+// Share of the houses whose data says nothing about their roof that get a guessed pitched one: none
+// where houses have flat concrete roofs (South Asia, the Middle East, North Africa), some in Latin America.
+const REGION_PITCH = { sas: 0, mena: 0, lat: 0.4, afr: 0.8, sea: 0.8 };
+// Which style a building gets when the data says nothing about its walls, per region: [style, share]
+// for tall (14 m and more) and low buildings. weu is the original French mix.
+const REGION_MIX = {
+  weu: { tall: [['stone', 0.5], ['render', 0.3], ['brick', 0.12], ['concrete', 0.08]], low: [['render', 0.6], ['brick', 0.25], ['stone', 0.15]] },
+  nor: { tall: [['brick', 0.5], ['render', 0.35], ['concrete', 0.15]], low: [['brick', 0.65], ['render', 0.35]] },
+  cen: { tall: [['render', 0.7], ['brick', 0.12], ['stone', 0.05], ['concrete', 0.13]], low: [['render', 0.75], ['brick', 0.25]] },
+  nrd: { tall: [['render', 0.75], ['brick', 0.15], ['concrete', 0.1]], low: [['render', 0.75], ['brick', 0.25]] },
+  sth: { tall: [['render', 0.8], ['concrete', 0.12], ['stone', 0.08]], low: [['render', 0.9], ['stone', 0.1]] },
+  est: { tall: [['render', 0.55], ['concrete', 0.2], ['stone', 0.25]], low: [['render', 0.7], ['concrete', 0.15], ['brick', 0.15]] },
+  nam: { tall: [['brick', 0.55], ['concrete', 0.2], ['render', 0.15], ['stone', 0.1]], low: [['brick', 0.55], ['render', 0.3], ['stone', 0.15]] },
+  sbl: { tall: [['render', 0.65], ['concrete', 0.25], ['brick', 0.1]], low: [['render', 0.9], ['brick', 0.1]] },
+  sco: { tall: [['render', 0.7], ['concrete', 0.25], ['brick', 0.05]], low: [['render', 0.85], ['brick', 0.15]] },
+  oce: { tall: [['render', 0.5], ['brick', 0.35], ['concrete', 0.15]], low: [['brick', 0.5], ['render', 0.45], ['stone', 0.05]] },
+  lat: { tall: [['render', 0.5], ['concrete', 0.4], ['brick', 0.1]], low: [['render', 0.65], ['brick', 0.3], ['concrete', 0.05]] },
+  mena: { tall: [['render', 0.7], ['concrete', 0.15], ['stone', 0.15]], low: [['render', 0.6], ['stone', 0.3], ['brick', 0.1]] },
+  lev: { tall: [['stone', 0.6], ['render', 0.25], ['concrete', 0.15]], low: [['stone', 0.75], ['render', 0.25]] },
+  glf: { tall: [['concrete', 0.5], ['render', 0.4], ['stone', 0.1]], low: [['render', 0.8], ['stone', 0.2]] },
+  mgh: { tall: [['render', 0.8], ['concrete', 0.2]], low: [['render', 0.9], ['stone', 0.1]] },
+  afr: { tall: [['render', 0.6], ['concrete', 0.4]], low: [['render', 0.7], ['concrete', 0.3]] },
+  sas: { tall: [['render', 0.5], ['concrete', 0.5]], low: [['render', 0.85], ['concrete', 0.15]] },
+  sea: { tall: [['concrete', 0.65], ['render', 0.35]], low: [['render', 0.85], ['concrete', 0.15]] },
+  chn: { tall: [['concrete', 0.6], ['render', 0.35], ['modern', 0.05]], low: [['render', 0.5], ['concrete', 0.3], ['brick', 0.2]] },
+  jpk: { tall: [['concrete', 0.6], ['render', 0.4]], low: [['render', 0.7], ['concrete', 0.3]] },
+  kor: { tall: [['concrete', 0.7], ['render', 0.2], ['brick', 0.1]], low: [['brick', 0.45], ['render', 0.4], ['concrete', 0.15]] },
+};
+// towers (over 32 m) that are concrete rather than glass: most residential towers in Asia
+const TOWER_CONCRETE = { chn: 0.7, jpk: 0.6, kor: 0.75, sas: 0.7, sea: 0.6, afr: 0.4, lat: 0.5, mena: 0.4, est: 0.5 };
+// attached rows with a shop on the ground floor, outside the western regions (shophouses)
+const ROW_SHOPS = { jpk: 0.35, kor: 0.5, lat: 0.45 };
+const pickShare = (list, r) => { let c = 0; for (const [k, s] of list) { c += s; if (r < c) return k; } return null; };
 DRAW.house = DRAW.render; // drawn fallback: the rendered wall with shutters
 const SHOP_TINTS = ['#ffffff', '#f7e8c8', '#dbe8f2', '#e9f2dc'];
+// outside the western regions (westernRegion): painted concrete in the light colours seen from
+// Bangkok to Lagos or Lima, for the tiles that fit anywhere when the data gives no colour
+const WORLD_TINTS = ['#f1ead8', '#f4f1ea', '#efe0b8', '#dfe3dc', '#ecd6c4', '#d9e3e6', '#e8e2d0', '#d5ddc8'];
 
 /** Deterministic 0..1 from a point (same building → same style every build). */
 const rand01 = (x, y, k = 0) => {
@@ -176,27 +266,49 @@ const rand01 = (x, y, k = 0) => {
 // 4 brick, 5 breeze block, 6 wood, 9 other. Roofs: 1 tiles, 2 slate, 3 zinc/aluminium, 4 concrete.
 const IGN_WALL = { 1: ['stone', null], 2: ['stone', '#d8bf9c'], 3: ['concrete', null], 4: ['brick', null], 5: ['render', '#d9d4c8'], 6: ['render', '#b08a62'] };
 // roof kinds: tiles, slate, zinc, flat (gravel / concrete / membrane), grass, glass
-const ROOF_COLOUR = { tiles: '#b5643f', slate: '#4f5861', zinc: '#9aa6b0', flat: '#9d9d98', grass: '#6f8f4e', glass: '#8fb3c8' };
+const ROOF_COLOUR = { tiles: '#b5643f', slate: '#4f5861', zinc: '#9aa6b0', flat: '#9d9d98', grass: '#6f8f4e', glass: '#8fb3c8', shingle: '#4a4d50', metal: '#9ea3a6', kawara: '#55595e', plaintile: '#7a4434', seam: '#3f5a48', greytile: '#6c6f72' };
 const IGN_ROOF = { 1: 'tiles', 2: 'slate', 3: 'zinc', 4: 'flat' };
 const OSM_ROOF_MATERIAL = [[/tile|clay/, 'tiles'], [/slate/, 'slate'], [/metal|tin|zinc|copper|steel/, 'zinc'], [/concrete|asphalt|tar|gravel|membrane|bitumen/, 'flat'], [/grass|plant/, 'grass'], [/glass/, 'glass']];
 
 /** Any CSS colour (name or hex) → '#rrggbb' quantised to 4 bits per channel, or null. */
 function cssColour(c) {
   if (!c) return null;
+  const s = String(c).trim().replace(/_/g, '').toLowerCase();
+  // an unknown name ("lightbrown") would come back white, with a console warning: no colour
+  if (!/^(#|rgb|hsl)/.test(s) && !(s in THREE.Color.NAMES)) return null;
   try {
-    const col = new THREE.Color().setStyle(String(c).trim().replace(/_/g, ''), THREE.SRGBColorSpace);
+    const col = new THREE.Color().setStyle(s, THREE.SRGBColorSpace);
     const q = (x) => (Math.round(x * 15) * 17).toString(16).padStart(2, '0');
     return `#${q(col.r)}${q(col.g)}${q(col.b)}`;
   } catch { return null; }
 }
 
 /**
+ * What kind of place of worship a building is, from its tags (OSM building / amenity / man_made /
+ * religion; the vector tiles give 'temple', 'church', 'mosque', 'worship' or 'stupa' from the place
+ * of worship or monument inside it): 'stupa' (stupas, pagodas: a spire), 'mosque' (domes, left
+ * flat), 'temple' (Buddhist, Hindu, Shinto… and churches: a steep roof), or null.
+ */
+export function worshipKind(t = {}) {
+  const k = `${t.building || ''} ${t.man_made || ''} ${t['tower:type'] || ''} ${t.amenity || ''}`.toLowerCase();
+  if (/stupa|pagoda|chedi|dagoba|chorten/.test(k)) return 'stupa';
+  if (/mosque/.test(k) || (/place_of_worship|religious|worship/.test(k) && /muslim/.test(t.religion || ''))) return 'mosque';
+  if (/temple|shrine|church|chapel|cathedral|basilica|place_of_worship|religious|worship/.test(k)) return 'temple';
+  return null;
+}
+
+/**
  * Pick a style for a building from its tags (IGN usage & materials / OSM building, material,
  * colours), its height and a stable pseudo-random number.
- * Returns { style, pick, shopPick, shop, wallColour?, roofKind?, roofColour? }: pick/shopPick are
- * stable 0..1 numbers the kit turns into a tile variant; colours come from the data only.
+ * look: the region code (facadeRegion in geo.js). In the western regions (Europe, North America,
+ * Australia) unknown walls take render, brick or dressed stone in the region's mix; elsewhere painted
+ * concrete in light colours, brick or stone only where the region builds with them, and shophouse
+ * rows with a shop on the ground floor.
+ * Returns { style, pick, shopPick, shop, worship, wallColour?, paint?, roofKind?, pitchedKind?, pitchOk, roofColour? }: pick/shopPick
+ * are stable 0..1 numbers the kit turns into a tile variant; colours come from the data (or, for the
+ * 'world' look, a light paint colour).
  */
-export function chooseStyle(b, cx, cy, area = 0, attached = false) {
+export function chooseStyle(b, cx, cy, area = 0, attached = false, look = 'weu') {
   const t = b.tags || {};
   const r = rand01(cx, cy), r2 = rand01(cx, cy, 1), r3 = rand01(cx, cy, 2), r4 = rand01(cx, cy, 3);
   const usage = `${t.usage || ''} ${t.building || ''} ${t.nature || ''}`.toLowerCase();
@@ -204,20 +316,25 @@ export function chooseStyle(b, cx, cy, area = 0, attached = false) {
   const ignWall = IGN_WALL[String(t.wallMat || '')[0]];
   let style, wallColour = cssColour(t['building:colour'] || t['building:facade:colour']);
   // churches, castles, monuments: dressed stone whatever their height (a 66 m cathedral tower is not an office block)
-  const heritage = /relig|eglise|église|chapelle|cathédrale|cathedral|church|chapel|castle|château|chateau|monument|tour, donjon|fort, blockhaus|arc de triomphe|temple|mosque|synagogue/.test(usage);
+  const world = !westernRegion(look), mix = lookup(REGION_MIX, look) || REGION_MIX.weu;
+  const worship = worshipKind(t);
+  // (the 'world' look: a tower with a shrine or a chapel inside is not a temple)
+  const heritage = !(world && b.height > 25) && (!!worship || /relig|eglise|église|chapelle|cathédrale|cathedral|church|chapel|castle|château|chateau|monument|tour, donjon|fort, blockhaus|arc de triomphe|temple|mosque|synagogue|stupa|worship|city_wall/.test(usage));
   // Single-family houses (and their garages / sheds, which look like them, not like warehouses):
   // OSM says so, or a small low building whose use is residential or unknown (IGN "Indifférencié",
   // OSM building=yes): at most 2 storeys, ~10 m, a few hundred m² on the ground.
   const ob = t.building || '', iu = (t.usage || '').trim().toLowerCase(), small = area > 0 && b.height > 0 && (b.floors || 0) <= 2;
   const osmHouse = /^(house|detached|semidetached_house|semi|bungalow|terrace|farm|farmhouse|cabin|villa|hut)$/.test(ob)
-    || (/^(yes|residential)$/.test(ob) && !attached && small && b.height <= 9 && area >= 30 && area < 220) // generic: free-standing only
+    || (/^(yes|residential)$/.test(ob) && !attached && small && b.height <= 9 && area >= 30 && area < (/^(nam|sbl|oce)$/.test(look) ? 350 : 220)) // generic: free-standing (bigger in US & Australian suburbs)
+    || (!world && /^(yes|residential)$/.test(ob) && attached && small && b.height <= 9 && area >= 30 && area < 150) // semis and terraces
     || (/^(garage|garages|shed|carport)$/.test(ob) && small && area < 80);
   const ignHouse = 'usage' in t && small && (
     (/^(résidentiel|indifférencié|)$/.test(iu) && b.height <= 10 && area < 280)
     || (/annexe/.test(iu) && area < 80 && b.height <= 6)); // garages, sheds
   const house = !heritage && (osmHouse || ignHouse);
   let material = null; // for houses: which kind of house tile (render, brick, stone, wood)
-  if (heritage && !/brick/.test(mat)) style = 'stone';
+  if (heritage && world && worship && !/brick|stone/.test(mat)) { style = 'render'; wallColour ??= '#f3f0e8'; } // temples, stupas, mosques: whitewashed
+  else if (heritage && !/brick/.test(mat)) style = 'stone';
   else if (house) {
     style = 'house';
     material = /brick/.test(mat) ? 'brick' : /stone|sandstone|limestone/.test(mat) ? 'stone' : /wood|timber/.test(mat) ? 'wood'
@@ -234,18 +351,27 @@ export function chooseStyle(b, cx, cy, area = 0, attached = false) {
   else if (/wood|timber/.test(mat)) { style = 'render'; wallColour ??= '#b08a62'; }
   else if (/industr|agricol|warehouse|hangar|annexe|garage|shed|silo|serre/.test(usage)) style = 'industrial';
   else if (ignWall) { style = ignWall[0]; if (ignWall[1] && !wallColour) wallColour = ignWall[1]; }
-  else if (b.height > 32 || /office|commercial|retail|commerce|services/.test(usage) && r < 0.5) style = r < 0.25 && b.height > 32 ? 'concrete' : 'modern';
-  else if (b.height >= 13) style = r < 0.5 ? 'stone' : r < 0.8 ? 'render' : r < 0.92 ? 'brick' : 'concrete';
-  else style = r < 0.6 ? 'render' : r < 0.85 ? 'brick' : 'stone';
+  else if (b.height > 32 || (/office|commercial|retail|commerce|services/.test(usage) && b.height >= 15 && r < 0.5)) style = b.height > 32 && r < (lookup(TOWER_CONCRETE, look) ?? 0.25) ? 'concrete' : 'modern';
+  else style = pickShare(b.height >= 14 ? mix.tall : mix.low, r) || 'render'; // 14 m: a 4-storey row (13.6 m estimated) is still low
   if (style === 'brick' && wallColour) wallColour = null; // the brick colour is in the texture
+  // outside the West, a light paint for render walls whose colour the data doesn't give: only applied to
+  // the tiles that fit anywhere (the regional tiles already carry their region's colours)
+  const paint = world && !wallColour && (style === 'render' || (style === 'house' && (!material || material === 'render'))) ? WORLD_TINTS[Math.floor(r2 * WORLD_TINTS.length)] : null;
 
   const rm = (t['roof:material'] || '').toLowerCase();
   const hit = rm && OSM_ROOF_MATERIAL.find(([re]) => re.test(rm));
   const roofKind = hit ? hit[1] : IGN_ROOF[String(t.roofMat || '')[0]] || null;
+  // the region's usual covering, for a pitched roof whose material the data doesn't give
+  const pitchedKind = (lookup(REGION_ROOF, look) && pickShare(lookup(REGION_ROOF, look), rand01(cx, cy, 4))) || null;
+  // may a house whose data says nothing about its roof get a guessed pitched one here?
+  const pitchOk = rand01(cx, cy, 5) < (lookup(REGION_PITCH, look) ?? 1);
   const roofColour = cssColour(t['roof:colour']);
 
-  const shop = !heritage && !house && style !== 'industrial' && b.height >= 8 && (/commerc|retail|services|mixed/.test(usage) || (b.height >= 12 && r2 < 0.55));
-  return { style, house, material, pick: r3, shopPick: r4, shop, heritage, wallColour, roofKind, roofColour };
+  // shops on the ground floor: commercial use, or a tall building in town; for the 'world' look also
+  // the attached rows of two storeys and more (shophouses)
+  const shop = !heritage && !house && style !== 'industrial' && b.height >= (world && attached ? 6.5 : 8)
+    && (/commerc|retail|services|mixed/.test(usage) || (b.height >= 12 && r2 < 0.55) || (world && attached && r4 < (lookup(ROW_SHOPS, look) ?? 0.7)));
+  return { style, house, material, pick: r3, shopPick: r4, shop, heritage, worship, wallColour, paint, roofKind, pitchedKind, pitchOk, roofColour };
 }
 
 /** Material colour that makes a photo whose average is `mean` look like `colour` (softened, ≤ 1). */
@@ -270,18 +396,31 @@ export function createFacadeKit(lib = null) {
   const materials = {};
   const mat = (key, make) => (materials[key] ??= Object.assign(make(), { name: key }));
   return {
-    facade(style, pick, colour = null, material = null) {
+    /** opts: paint (a generated colour, for the tiles that fit anywhere), height (m: tiles with a maxH
+     *  stay on low buildings), heritage (tiles marked heritage only go on heritage buildings) */
+    facade(style, pick, colour = null, material = null, look = 'weu', { paint = null, height = 0, heritage = false } = {}) {
       let list = lib?.walls[style];
-      // tiles of the right material when the data says which (a brick house gets a brick house tile)
-      if (material && list?.some((e) => e.material === material)) list = list.filter((e) => e.material === material);
+      // tiles of the right material when the data says which (a brick house gets a brick house tile),
+      // from the region if it has one, else the region's tiles whatever their material
+      if (material && list?.some((e) => e.material === material)) {
+        const mat = forRegion(list.filter((e) => e.material === material), look);
+        list = mat.some((e) => e.regions?.some((r) => chainOf(look).includes(r)) || !e.regions) ? mat : forRegion(list, look);
+      } else list = forRegion(list, look);
+      // a shophouse or 19th-century front stays on low buildings, a palace front on heritage ones (when others are left)
+      const fits = list?.filter((e) => (!e.maxH || height <= e.maxH) && (!e.heritage || heritage));
+      if (fits?.length) list = fits;
+      // a dark colour from the data (a navy or near-black building:colour) is lightened: a whole wall that dark reads as a hole
+      if (colour) { const c = new THREE.Color(colour), hsl = {}; c.getHSL(hsl); if (hsl.l < 0.35 || hsl.s > 0.6) colour = `#${c.setHSL(hsl.h, Math.min(hsl.s, 0.6), Math.max(hsl.l, 0.35)).getHexString()}`; } // (and a pure #0000ff softened)
       if (!list?.length) {
         const tint = Math.floor(pick * STYLES[style].tints.length);
         return { material: drawn.wall(style, tint, colour), bay: STYLES[style].bay };
       }
       // a known colour picks the closest photo; otherwise the stable random pick
       let i = Math.floor(pick * list.length) % list.length;
+      if (list.some((e) => e.weight != null)) { const tot = list.reduce((t, e) => t + (e.weight ?? 1), 0); let acc = 0; i = list.findIndex((e) => (acc += (e.weight ?? 1) / tot) > pick); if (i < 0) i = list.length - 1; }
       if (colour) i = list.reduce((best, e, k) => (colourDist(e.mean, colour) < colourDist(list[best].mean, colour) ? k : best), 0);
       const e = list[i];
+      if (!colour && paint && !e.regions) colour = paint;
       const glassy = style === 'modern';
       const wallMat = mat(`wall-${e.file.replace(/\.\w+$/, '')}${colour ? `-${colour}` : ''}`, () => new THREE.MeshStandardMaterial({
         map: e.texture, color: colour ? tintFor(colour, e.mean) : 0xffffff, roughness: glassy ? 0.4 : 0.9, metalness: glassy ? 0.1 : 0,
@@ -289,9 +428,12 @@ export function createFacadeKit(lib = null) {
       }));
       return { material: wallMat, bay: e.aspect * STOREY };
     },
-    shop(pick, height) {
+    /** neutral: a plain aluminium-and-glass or shuttered front (under glass and concrete towers) */
+    shop(pick, height, look = 'weu', neutral = false) {
       if (!lib?.shops.length) return { material: drawn.shop(Math.floor(pick * 8)), bay: 3.4 };
-      const e = lib.shops[Math.floor(pick * lib.shops.length) % lib.shops.length];
+      const plain = neutral && (lib.shops.filter((e) => e.neutral).length ? lib.shops.filter((e) => e.neutral) : lib.shops.filter((e) => !e.regions));
+      const shops = plain?.length ? plain : forRegion(lib.shops, look);
+      const e = shops[Math.floor(pick * shops.length) % shops.length];
       const material = mat(e.file.replace(/\.\w+$/, ''), () => new THREE.MeshStandardMaterial({ map: e.texture, roughness: 0.6, userData: { mean: e.mean } }));
       return { material, bay: e.aspect * height };
     },

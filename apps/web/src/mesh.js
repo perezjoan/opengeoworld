@@ -7,10 +7,13 @@
 // animated water from userData.water (and doesn't collide with it).
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { STYLES, chooseStyle, createFacadeKit } from './facades.js';
-import { clipToSquare, inPolygon, polygonIndex, bbox, ringArea, waterLevels, waterMesh, plantTrees } from './nature.js';
+import { STYLES, chooseStyle, createFacadeKit, westernRegion } from './facades.js';
+import { clipToSquare, inPolygon, polygonIndex, bbox, ringArea, waterLevels, waterMesh, plantTrees, photoTreeSpots } from './nature.js';
 import { makeRoof } from './roofs.js';
 import { buildRoads, createRoadKit } from './roads.js';
+import { trafficCollector } from './traffic.js';
+import { leftHand, facadeRegion } from './geo.js';
+import { orientedBox } from './roofs.js';
 
 // Half-size of the square terrain (and imagery) around the picked point.
 export const terrainHalfSize = (radius) => radius * 1.1;
@@ -186,11 +189,122 @@ function corridorIndex(lines, reachOf) {
 // a road's full width: carriageway and sidewalks
 const roadReach = (r, extra) => r.width / 2 + (r.sides?.left || r.sides?.right ? 2.2 : 0) + extra;
 
-/** Vegetation kinds (IGN natures and OSM kinds) → how trees are planted there. */
-function plantingFor(kind) {
+/**
+ * Streets whose width is only estimated (from the road class: 6 m and two 2.2 m sidewalks for any
+ * minor street) are fitted between the buildings that line them: a lane between houses 5 m apart
+ * (a Thai soi, an old-town alley) gets no sidewalks and a narrower carriageway instead of covering
+ * the houses' fronts. Along each street, every 4 m, the distance from the centreline to the first
+ * building wall is measured on each side (up to 14 m); the 30th percentile of a side is the room
+ * there (gaps between houses, side streets and gardens don't count when most of the street is built
+ * up). A sidewalk needs 1.2 m between the carriageway and the walls (narrower than 2.2 m where
+ * there is less), the carriageway is narrowed to the room left (3.2 m at least, never below half its
+ * class width). Measured widths (IGN) and bridges are kept. Sets r.width, r.sides, r.sidewalkW and
+ * r.fitted on the roads it changes; returns how many.
+ */
+function fitRoadsBetweenBuildings(roads, footprints) {
+  if (!footprints.length) return 0;
+  const CELL = 16, MAX = 14, grid = new Map(), segs = [];
+  for (const ring of footprints) {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length];
+      if (a.seam) continue; // a vector-tile cut, not a wall
+      const s = segs.push([a[0], a[1], b[0], b[1]]) - 1;
+      for (let gx = Math.floor(Math.min(a[0], b[0]) / CELL); gx <= Math.floor(Math.max(a[0], b[0]) / CELL); gx++) {
+        for (let gy = Math.floor(Math.min(a[1], b[1]) / CELL); gy <= Math.floor(Math.max(a[1], b[1]) / CELL); gy++) {
+          const k = gx * 65536 + gy;
+          if (!grid.has(k)) grid.set(k, []);
+          grid.get(k).push(s);
+        }
+      }
+    }
+  }
+  // distance along the ray from (x, y) in direction (dx, dy) to the first wall, or Infinity
+  const ray = (x, y, dx, dy) => {
+    const ex = x + dx * MAX, ey = y + dy * MAX, seen = new Set();
+    let best = Infinity;
+    for (let gx = Math.floor(Math.min(x, ex) / CELL); gx <= Math.floor(Math.max(x, ex) / CELL); gx++) {
+      for (let gy = Math.floor(Math.min(y, ey) / CELL); gy <= Math.floor(Math.max(y, ey) / CELL); gy++) {
+        for (const s of grid.get(gx * 65536 + gy) || []) {
+          if (seen.has(s)) continue;
+          seen.add(s);
+          const [ax, ay, bx, by] = segs[s], sx = bx - ax, sy = by - ay;
+          const den = dx * sy - dy * sx;
+          if (Math.abs(den) < 1e-9) continue;
+          const t = ((ax - x) * sy - (ay - y) * sx) / den, u = ((ax - x) * dy - (ay - y) * dx) / den;
+          if (t >= 0 && t <= MAX && u >= 0 && u <= 1 && t < best) best = t;
+        }
+      }
+    }
+    return best;
+  };
+  const pct = (v, p) => { const s = v.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
+  let fitted = 0;
+  for (const r of roads) {
+    if (r.kind !== 'road' || r.measuredWidth || r.bridge || r.tunnel || r.line.length < 2) continue;
+    const L = r.line, left = [], right = [];
+    let total = 0;
+    for (let i = 1; i < L.length; i++) total += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]);
+    if (total < 12) continue;
+    // samples every 4 m, 5 m clear of the ends (junctions: the crossing street is open)
+    let d = 0;
+    for (let i = 1; i < L.length; i++) {
+      const [ax, ay] = L[i - 1], [bx, by] = L[i], len = Math.hypot(bx - ax, by - ay);
+      if (len < 1e-6) continue;
+      const tx = (bx - ax) / len, ty = (by - ay) / len;
+      for (let s = (4 - (d % 4)) % 4; s < len; s += 4) {
+        const at = d + s;
+        if (at < 5 || at > total - 5) continue;
+        const x = ax + tx * s, y = ay + ty * s, l = ray(x, y, -ty, tx), rr = ray(x, y, ty, -tx);
+        if (l < 1 && rr < 1) continue; // under a building (a passage, or an outline over the street)
+        left.push(l);
+        right.push(rr);
+      }
+      d += len;
+    }
+    if (left.length < 2) continue;
+    const room = { left: pct(left, 0.3), right: pct(right, 0.3) };
+    if (!Number.isFinite(room.left) && !Number.isFinite(room.right)) continue;
+    const half = r.width / 2;
+    // carriageway: within the room on both sides (the centreline may sit off the middle of the street:
+    // a little more than the narrower side is allowed)
+    let h = half;
+    if (Number.isFinite(room.left) && Number.isFinite(room.right)) h = Math.min(h, (room.left + room.right) / 2 - 0.3, Math.min(room.left, room.right) + 0.8);
+    else h = Math.min(h, Math.min(room.left, room.right) + 0.8);
+    h = Math.max(h, 1.6, half * 0.5);
+    const sides = { ...r.sides };
+    let walkW = 2.2;
+    for (const side of ['left', 'right']) {
+      if (!sides[side] || !Number.isFinite(room[side])) continue;
+      const spare = room[side] - h - 0.1;
+      if (spare < 1.2) sides[side] = false;
+      else walkW = Math.min(walkW, spare);
+    }
+    const changed = h < half - 0.05 || sides.left !== !!r.sides?.left || sides.right !== !!r.sides?.right || walkW < 2.2;
+    if (!changed) continue;
+    r.width = 2 * h;
+    if (r.lanes >= 2 && r.width < 5.5) r.lanes = 1;
+    r.sides = sides;
+    r.sidewalkW = walkW;
+    r.fitted = true;
+    fitted++;
+  }
+  return fitted;
+}
+
+/** The tropics (and a little beyond): palms and wide shade trees instead of temperate trees. */
+const isTropical = (lat) => Math.abs(lat) < 24;
+
+/**
+ * Vegetation kinds (IGN natures and OSM kinds) → how trees are planted there. In the tropics a
+ * wood without a type is broadleaf (no pines in a tropical forest by default), parks get palms
+ * and shade trees.
+ */
+function plantingFor(kind, tropical = false) {
   const k = kind.toLowerCase();
   if (/conif/.test(k)) return { spacing: 7, height: [12, 22], kinds: ['conifer'] };
   if (/mixte/.test(k)) return { spacing: 7, height: [10, 20], kinds: ['conifer', 'broad'] };
+  if (tropical && /for[eê]t|bois|wood/.test(k)) return { spacing: 7, height: [10, 22], kinds: ['broad', 'umbrella', 'broad'] };
+  if (tropical && /park|garden/.test(k)) return { spacing: 13, height: [7, 15], kinds: ['umbrella', 'palm', 'small', 'broad'] };
   if (/for[eê]t|bois|wood/.test(k)) return { spacing: 7, height: [10, 20], kinds: ['broad', 'broad', 'conifer'] };
   if (/haie/.test(k)) return { spacing: 4, height: [3, 6], kinds: ['small'] };
   if (/verger|orchard/.test(k)) return { spacing: 8, height: [4, 6], kinds: ['small'] };
@@ -199,7 +313,10 @@ function plantingFor(kind) {
   return null; // grass, vines, etc.: no trees
 }
 
-export function buildModel({ buildings, proj, ground, radius, ortho = null, nature = null, roads = null, rails = null, facades = null, terrainRes = 128, guessRoofs = true }) {
+// seaLevel: the sea's height in the model frame (null: unknown, the sea is levelled like a lake)
+// heightGrid: (lat, lon) → average building height there (GHS-BUILT-H, 0 = unknown), for the
+// buildings whose source gave them a default height (see estimateHeight)
+export function buildModel({ buildings, proj, ground, radius, ortho = null, nature = null, roads = null, rails = null, facades = null, terrainRes = 128, guessRoofs = true, seaLevel = null, lidarTrees = null, heightGrid = null }) {
   const group = new THREE.Group();
   group.name = 'opengeoworld';
   const size = terrainHalfSize(radius);
@@ -212,7 +329,7 @@ export function buildModel({ buildings, proj, ground, radius, ortho = null, natu
   };
 
   // ---- water: local polygons + a level each; the terrain is carved below it
-  const waters = waterLevels((nature?.water || []).map(toLocalPoly).filter((w) => w.outer.length >= 3 && Math.abs(ringArea(w.outer)) > 30), ground);
+  const waters = waterLevels((nature?.water || []).map(toLocalPoly).filter((w) => w.outer.length >= 3 && Math.abs(ringArea(w.outer)) > 30), ground, seaLevel);
   const waterBoxes = waters.map((w) => bbox(w.outer));
   const waterAt = (e, n) => {
     for (let i = 0; i < waters.length; i++) {
@@ -239,7 +356,9 @@ export function buildModel({ buildings, proj, ground, radius, ortho = null, natu
         for (let k = 0; k <= steps; k++) {
           const t = k / steps, x = L[i][0] + (L[i + 1][0] - L[i][0]) * t, y = L[i][1] + (L[i + 1][1] - L[i][1]) * t;
           const w = waterAt(x, y);
-          if (w) w.level = Math.min(w.level, z0 + ((z1 - z0) * (cum[i] + len * t)) / total - 3.5);
+          // (not the sea, whose level is known: piers and wharves are mapped as bridges too)
+          // (and all the pieces of that water body: they were levelled together, see nature.js)
+          if (w && !w.atSea) for (const p of w.body || [w]) p.level = Math.min(p.level, z0 + ((z1 - z0) * (cum[i] + len * t)) / total - 3.5);
         }
       }
     }
@@ -254,10 +373,11 @@ export function buildModel({ buildings, proj, ground, radius, ortho = null, natu
     tex.anisotropy = 8;
     tex.name = 'ortho';
     tex.userData.mimeType = 'image/jpeg'; // GLTFExporter: JPEG instead of PNG -> much smaller GLB
-    // Slightly darkened: the world's lighting and tone mapping wash bright photos out (not the
-    // satellite mosaic, which is dark already). Roofs use the photo only when it is sharp enough to
-    // show them (aerial photos, ~1 m or better); a 10 m satellite pixel just smears dark blobs on them.
-    groundMat = new THREE.MeshStandardMaterial({ map: tex, color: ortho.dark ? 0xffffff : 0xbdbdbd, roughness: 1 });
+    // A little darkened so bright photos keep their detail under the lights (not the satellite
+    // mosaic, which is dark already); the world's tone mapping does the rest. Roofs use the photo
+    // only when it is sharp enough to show them (aerial photos, ~1 m or better); a 10 m satellite
+    // pixel just smears dark blobs on them.
+    groundMat = new THREE.MeshStandardMaterial({ map: tex, color: ortho.dark ? 0xffffff : 0xd4d4d4, roughness: 1 });
     if ((ortho.sourceRes ?? ortho.metresPerPixel) <= 1.2) photoRoof = groundMat;
     groundMat.name = 'ortho';
   } else {
@@ -300,9 +420,13 @@ export function buildModel({ buildings, proj, ground, radius, ortho = null, natu
   const onRamp = corridorIndex(ramps, (r) => roadReach(r, 0.6 + 2 * size / terrainRes));
   // streets and paths: walls are cut beside them, never across them (see buildTerrain)
   const onRoad = corridorIndex([...localRoads, ...localRails].filter((r) => !r.bridge), (r) => roadReach(r, 0.3));
-  const terrain = buildTerrain(carved, size, terrainRes, groundMat, banks, quayMat, onRamp, onRoad);
+  // the walls only keep off the carriageways: a sidewalk beside one may run into a wall (roads.js
+  // keeps it at the street's level), and counting it left the wall foot of narrow lower quays uncut
+  const onCarriageway = corridorIndex([...localRoads, ...localRails].filter((r) => !r.bridge), (r) => r.width / 2 + 0.3);
+  const terrain = buildTerrain(carved, size, terrainRes, groundMat, banks, quayMat, onRamp, onCarriageway);
   group.add(terrain.mesh);
   if (terrain.walls) group.add(terrain.walls);
+  if (terrain.cliffs) group.add(terrain.cliffs);
   const terrainAt = terrain.heightAt; // height of the terrain mesh itself (roads sit on it)
 
   // ---- buildings
@@ -311,51 +435,73 @@ export function buildModel({ buildings, proj, ground, radius, ortho = null, natu
   const footprints = [];
   let kept = 0, pitched = 0;
   // where each thing comes from, for the build report (and the GLB): measured / mapped / estimated / generated
-  const facts = { heights: { measured: 0, mapped: 0, estimated: 0 }, roofs: { measured: 0, mapped: 0, guessed: 0, flat: 0 } };
+  const facts = { heights: { measured: 0, mapped: 0, estimated: 0, lidar: 0, grid: 0 }, roofs: { measured: 0, mapped: 0, guessed: 0, flat: 0, lidar: 0 } };
   // Which buildings touch another one (row houses, city blocks): a free-standing small building may be
   // a house, an attached one in a generic OSM block is more likely a townhouse with a flat roof.
   const attached = touchingBuildings(buildings);
   const exportBuildings = []; // what was built, per building, for the GeoJSON export
-  for (const [bi, b] of buildings.entries()) {
+  const look = facades?.region || facadeRegion(proj.lat0, proj.lon0); // the region's facades (facades.js)
+  const share = heightGrid ? unmappedShare(buildings, heightGrid, proj, radius * 1.3) : null;
+  for (let [bi, b] of buildings.entries()) {
     let outer = ringToLocal(b.outer, proj);
     if (outer.length < 3) continue;
     const c = centroid(outer);
     if (Math.hypot(c[0], c[1]) > radius) continue;
+    if (b.heightDefault && heightGrid && !b.lidarRoof) {
+      const [la, lo] = proj.toLatLon(c[0], c[1]);
+      const est = estimateHeight(b, heightGrid(la, lo) * (share.get(heightGrid.cell(la, lo).key) ?? 1), Math.abs(signedArea(outer)), attached.has(bi), c, SPRAWL.has(look) ? 350 : 220);
+      if (est) { b = { ...b, ...est }; if (est.heightFrom) facts.heights.grid++; }
+    }
     let holes = b.holes.map((h) => ringToLocal(h, proj)).filter((h) => h.length >= 3);
     if (signedArea(outer) < 0) reverseRing(outer);          // outer ring CCW
     holes = holes.map((h) => (signedArea(h) > 0 ? reverseRing(h) : h)); // holes CW
 
-    let gMin = Infinity;
-    for (const [e, n] of outer) gMin = Math.min(gMin, ground(e, n));
+    let gMin = Infinity, gMax = -Infinity;
+    for (const [e, n] of outer) { const g = ground(e, n); gMin = Math.min(gMin, g); gMax = Math.max(gMax, g); }
     // a building part raised above the ground (tower setbacks, passages): starts at minHeight
     const minH = b.minHeight > 0 ? b.minHeight : 0;
     const base = minH ? gMin + minH : gMin - 1; // sink 1 m so walls never float on slopes
     gMin += minH;                    // from here on, heights count from the part's own base
-    const { style, house, material, pick, shopPick, shop, heritage, wallColour, roofKind, roofColour } = chooseStyle(b, c[0], c[1], Math.abs(signedArea(outer)), attached.has(bi));
+    const { style, house, material, pick, shopPick, shop, heritage, worship, wallColour, paint, roofKind, pitchedKind, pitchOk, roofColour } = chooseStyle(b, c[0], c[1], Math.abs(signedArea(outer)), attached.has(bi), look);
     // Roof: IGN gives eaves height + roof rise; OSM gives total height + roof shape/height. A house
-    // whose data says nothing about its roof gets a pitched one (rise -1: shape known, height not).
-    let roofShape = b.roofShape || 'auto', roofRise = b.roofRise ?? 0;
-    const guessed = guessRoofs && house && !(roofRise > 0) && (roofShape === 'auto' || (roofShape === 'flat' && !b.tags?.['roof:shape']));
-    if (guessed) { roofShape = 'auto'; roofRise = -1; }
-    const roof = makeRoof(outer, holes, roofShape, roofRise, house ? 0.55 : 0.8);
-    const eavesH = b.heightIsTotal && roof.rise > 0 ? Math.max(2.5, b.height - roof.rise) : b.height;
+    // whose data says nothing about its roof gets a pitched one (rise -1: shape known, height not);
+    // so does a temple or church (steep: half its width) and a stupa or pagoda (a spire, three
+    // quarters of its width, on top of the mapped height).
+    let roofShape = b.roofShape || 'auto', roofRise = b.roofRise ?? 0, maxRise = 12;
+    // (not on the parts around a temple's main building, nor on tall buildings: a shrine inside an office tower)
+    const own = !b.tags?.['heritage:part'] && b.height <= 25;
+    const spire = own && worship === 'stupa', steep = own && worship === 'temple';
+    const guessed = guessRoofs && ((house && pitchOk) || spire || steep) && !b.lidarRoof && !(roofRise > 0) && (roofShape === 'auto' || (roofShape === 'flat' && !b.tags?.['roof:shape']));
+    if (guessed && (spire || steep)) {
+      const box = orientedBox(outer);
+      roofShape = steep && box && box.L / box.W >= 1.3 ? 'gabled' : 'hipped';
+      roofRise = box ? box.W * (spire ? 0.75 : 0.5) : 0;
+      if (spire) maxRise = 60;
+    } else if (guessed) { roofShape = 'auto'; roofRise = -1; }
+    const roof = makeRoof(outer, holes, roofShape, roofRise, house || b.lidarRoof ? 0.55 : 0.8, b.roofAcross ?? b.tags?.['roof:orientation'] === 'across', maxRise); // a lidar-fitted roof: L-shapes too
+    let eavesH = b.heightIsTotal && roof.rise > 0 && !(guessed && spire) ? Math.max(2.5, b.height - roof.rise) : b.height;
+    // on a slope steeper than the building is tall (coarse terrain smooths a terrace into a ramp: the
+    // uphill side buried the walls), the eaves stay at least 2.5 m above the highest ground under it
+    if (!minH && gMax - gMin > eavesH - 2.5) eavesH = gMax - gMin + 2.5;
     const top = gMin + eavesH;       // eaves (flat roof: the roof itself)
     if (roof.rise > 0) pitched++;
     facts.heights[b.heightSource || 'mapped']++;
-    const roofSource = roof.rise <= 0 ? 'flat' : guessed ? 'guessed' : b.roofRise > 0 && !b.tags?.['roof:shape'] ? 'measured' : 'mapped';
+    const roofSource = b.lidarRoof ? 'lidar' : roof.rise <= 0 ? 'flat' : guessed ? 'guessed' : b.roofRise > 0 && !b.tags?.['roof:shape'] ? 'measured' : 'mapped';
     facts.roofs[roofSource]++;
     exportBuildings.push({
       outer: b.outer, holes: b.holes,
       ground: gMin - minH, // lowest ground under the outline, model metres
-      height: +eavesH.toFixed(2), minHeight: minH, roofRise: +Math.max(0, roof.rise).toFixed(2), roofShape: roof.rise > 0 ? (b.roofShape && b.roofShape !== 'auto' ? b.roofShape : 'pitched') : 'flat',
-      heightSource: b.heightSource || 'mapped', roofSource, floors: b.floors || null,
+      height: +eavesH.toFixed(2), minHeight: minH, roofRise: +Math.max(0, roof.rise).toFixed(2), roofShape: roof.rise > 0 ? (b.roofShape && !/^(auto|flat)$/.test(b.roofShape) ? b.roofShape : roof.kind) : 'flat', // (a guessed roof: the shape built)
+      heightSource: b.heightSource || 'mapped', heightFrom: b.heightFrom || null, roofSource, floors: (!b.heightFrom && b.floors) || null,
       style, house: !!house, heritage: !!heritage, usage: b.tags?.usage || b.tags?.building || null,
     });
-    const facade = kit.facade(style, pick, wallColour, material);
+    let facade = kit.facade(style, pick, wallColour, material, look, { paint, height: eavesH, heritage });
+    // plain walls: a stupa has no windows, a temple hall few; nor do the low heritage structures (platforms, walls)
+    if ((guessed && (spire || (steep && !westernRegion(look)))) || (heritage && (eavesH < 5 || b.tags?.building === 'city_wall'))) facade = { ...facade, material: plainVersion(facade.material) };
     // Floor height from the real floor count when known, so windows line up with floors.
-    const floorH = b.floors > 0 ? THREE.MathUtils.clamp(eavesH / b.floors, 2.6, 4.2) : heritage ? 6 : style === 'industrial' ? 5 : 3;
+    const floorH = b.floors > 0 ? THREE.MathUtils.clamp(eavesH / b.floors, 2.6, 4.2) : heritage ? (worship ? 6 : 4) : style === 'industrial' ? 5 : 3;
     const shopOk = shop && !minH && eavesH >= GROUND_FLOOR + 3;
-    const shopTile = shopOk && kit.shop(shopPick, GROUND_FLOOR);
+    const shopTile = shopOk && kit.shop(shopPick, GROUND_FLOOR, look, style === 'modern' || (style === 'concrete' && eavesH > 25));
     for (const [ri, ring] of [outer, ...holes].entries()) {
       const r = ri === 0 ? roof : null; // courtyards: roofs over holes are always flat
       if (shopOk) {
@@ -368,7 +514,7 @@ export function buildModel({ buildings, proj, ground, radius, ortho = null, natu
     }
     // roof covering: aerial photo when there is imagery; else the material from the data, or the
     // style's usual one on pitched roofs (gravel on flat ones)
-    const cover = photoRoof ? null : kit.roof(roofKind || (roof.rise > 0 ? STYLES[style].roofKind : 'flat'), roofColour);
+    const cover = photoRoof ? null : kit.roof(roofKind || (roof.rise > 0 ? pitchedKind || STYLES[style].roofKind : 'flat'), roofColour);
     addRoofFaces(roof, top, size, part(photoRoof || cover.material), photoRoof ? 'photo' : cover.metres);
     footprints.push(outer);
     kept++;
@@ -382,34 +528,80 @@ export function buildModel({ buildings, proj, ground, radius, ortho = null, natu
     group.add(m);
   }
 
+  // streets with an estimated width: fitted between the buildings that line them (before the trees,
+  // which keep off the carriageways)
+  fitRoadsBetweenBuildings(localRoads, footprints);
+
   // ---- trees
   let treeCount = 0, exportTrees = [];
   facts.trees = { mapped: 0, generated: 0 };
+  const tropical = isTropical(proj.lat0);
   if (nature) {
     const inBuilding = polygonIndex(footprints.map((r) => ({ outer: r, holes: [] })));
     const onCarriageway = carriagewayIndex([...localRoads, ...localRails]);
     const areas = [];
     for (const v of nature.vegetation || []) {
-      const how = plantingFor(v.kind || '');
+      const how = plantingFor(v.kind || '', tropical);
       if (!how) continue;
       const p = toLocalPoly(v);
       if (p.outer.length >= 3) areas.push({ ...p, ...how });
     }
+    const blocked = (x, y) => inBuilding(x, y) || !!waterAt(x, y) || onCarriageway(x, y);
+    let points = (nature.trees || []).map(([lat, lon, h, kind]) => [...proj.toLocal(lat, lon), h, kind]); // kind: palm / conifer when the tags say so
+    let rows = (nature.rows || []).map((r) => r.map(([lat, lon]) => proj.toLocal(lat, lon)));
+    let plant = areas;
+    if (lidarTrees) {
+      // lidar trees replace the generated ones and the tree rows; a mapped tree within 4 m of one is
+      // that tree, the others stay where they are mapped (planted since the survey, say). A crown
+      // peak over a street or a roof edge: its trunk moves to the nearest free spot (3 m at most).
+      const free = lidarTrees.map(([x, y, h, kind]) => {
+        if (!blocked(x, y)) return [x, y, h, kind, true];
+        for (const d of [1.5, 3]) for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+          if (!blocked(px, py)) return [px, py, h, kind, true];
+        }
+        return null;
+      }).filter(Boolean);
+      // too many for the scene: thinned evenly (the list runs tallest first: a plain cut would drop
+      // every small tree, the ones in the streets and gardens)
+      const CAP = 5000;
+      if (free.length > CAP) { const step = free.length / CAP, all = free.splice(0); for (let i = 0; i < CAP; i++) free.push(all[Math.floor(i * step)]); }
+      const cell = new Map(), key = (x, y) => Math.floor(x / 4) * 65536 + Math.floor(y / 4);
+      for (const t of free) { const g = key(t[0], t[1]); if (!cell.has(g)) cell.set(g, []); cell.get(g).push(t); }
+      const near = ([x, y]) => { for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const t of cell.get(key(x, y) + dx * 65536 + dy) || []) if (Math.hypot(t[0] - x, t[1] - y) < 4) return true; return false; };
+      points = [...free, ...points.filter((p) => !near(p))];
+      rows = []; plant = [];
+    }
+    // crowns seen in the aerial photo where the data maps none (not with lidar trees, which see them
+    // all): kept off buildings, water, carriageways, the woods and parks planted above, and 5 m from
+    // any mapped tree or tree row
+    const seed = Math.round(proj.lat0 * 1e4 + proj.lon0 * 1e4);
+    let photo = [];
+    if (!lidarTrees && ortho) {
+      const inArea = polygonIndex(plant), mappedAt = new Set(), cell = (x, y) => Math.floor(x / 5) * 65536 + Math.floor(y / 5);
+      for (const [x, y] of points) mappedAt.add(cell(x, y));
+      for (const line of rows) for (let i = 0; i < line.length - 1; i++) {
+        const [ax, ay] = line[i], [bx, by] = line[i + 1], len = Math.hypot(bx - ax, by - ay);
+        for (let d = 0; d <= len; d += 4) mappedAt.add(cell(ax + ((bx - ax) * d) / (len || 1), ay + ((by - ay) * d) / (len || 1)));
+      }
+      const nearMapped = (x, y) => { for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (mappedAt.has(cell(x, y) + dx * 65536 + dy)) return true; return false; };
+      photo = photoTreeSpots(ortho, size, { seed, tall: tropical ? [8, 16] : [7, 14] })
+        .filter(([x, y]) => Math.hypot(x, y) <= radius && !blocked(x, y) && !inArea(x, y) && !nearMapped(x, y));
+      const CAP = 2000; // thinned evenly beyond that (the scene stays light on phones)
+      if (photo.length > CAP) { const step = photo.length / CAP, all = photo; photo = Array.from({ length: CAP }, (_, i) => all[Math.floor(i * step)]); }
+    }
     const trees = plantTrees({
-      points: (nature.trees || []).map(([lat, lon, h]) => [...proj.toLocal(lat, lon), h]),
-      rows: (nature.rows || []).map((r) => r.map(([lat, lon]) => proj.toLocal(lat, lon))),
-      areas,
-      ground,
-      radius,
-      blocked: (x, y) => inBuilding(x, y) || !!waterAt(x, y) || onCarriageway(x, y),
-      seed: Math.round(proj.lat0 * 1e4 + proj.lon0 * 1e4),
+      points, rows, areas: plant, photo, ground, radius, blocked, tropical,
+      max: lidarTrees ? 6000 : 1600,
+      seed,
     });
     treeCount = trees.count;
     exportTrees = trees.spots;
-    facts.trees = { mapped: trees.mapped.count, generated: trees.generated.count };
+    facts.trees = { mapped: trees.mapped.count - trees.lidar, generated: trees.generated.count - trees.photo, photo: trees.photo, lidar: trees.lidar };
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.95 });
     trunkMat.name = 'tree-trunk';
-    const leaves = ['#4f7a3a', '#3f6b34', '#6a8f45'].map((col, i) => Object.assign(new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 }), { name: `tree-leaves-${i}` }));
+    // deeper, more saturated greens in the tropics (evergreen crowns in strong light)
+    const leaves = (tropical ? ['#2f5f24', '#3e7029', '#548233'] : ['#3e6430', '#4d6e34', '#5f7d3a']).map((col, i) => Object.assign(new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 }), { name: `tree-leaves-${i}` }));
     // 'trees': real positions (mapped trees, tree rows); 'trees-generated': planted in woods and parks
     for (const [set, name] of [[trees.mapped, 'trees'], [trees.generated, 'trees-generated']]) {
       if (set.trunk.length) { const m = new THREE.Mesh(geom(set.trunk), trunkMat); m.name = name; group.add(m); }
@@ -434,15 +626,29 @@ export function buildModel({ buildings, proj, ground, radius, ortho = null, natu
     }
     return w.level + 0.6;
   };
-  let roadCount = 0;
+  let roadCount = 0, traffic = null;
   if (roads?.length) {
     const local = localRoads;
     const roadKit = createRoadKit();
-    const built = buildRoads(local, { terrainAt, size, kit: roadKit, waterFloor });
+    // people and traffic: sidewalks, paths and car lanes, laid as the roads are (the world animates them)
+    const lanes = trafficCollector({ leftHand: leftHand(proj.lat0, proj.lon0) });
+    const built = buildRoads(local, { terrainAt, size, kit: roadKit, waterFloor, onLine: lanes.onLine });
+    // parks, gardens, greens and large lawns: people stand, sit and play there
+    // (vector tiles: grass with a park subclass; Overpass: leisure=park / garden, no subclass; not the
+    // protected areas of the tiles' park layer, nor meadows and fields)
+    const PUBLIC = /^(park|village_green|recreation_ground)$/;
+    const parks = (nature?.vegetation || []).filter((v) => v.kind === 'grass' || v.kind === 'park').map((v) => ({ v, p: toLocalPoly(v) })).filter((o) => {
+      if (o.p.outer.length < 3) return false;
+      const { kind, sub = '' } = o.v, a = Math.abs(ringArea(o.p.outer));
+      if (kind === 'park') return !sub; // Overpass parks and gardens
+      return PUBLIC.test(sub) ? a > 150 : sub === 'garden' ? a > 1500 : (sub === 'grass' || !sub) && a > 3000;
+    }).map((o) => o.p);
+    traffic = lanes.finish({ size, footprints, wet: (e, n) => !!waterAt(e, n), onCarriageway: carriagewayIndex(local, 0.3, (r) => (r.traffic ?? 0.3) > 0),
+      parks, heightAt: terrainAt, onRoad: carriagewayIndex([...local, ...localRails], 1) });
     roadCount = built.count;
     // shares over the downloaded roads, applied to the ones built inside the area
     const share = (f) => Math.round((built.count * roads.filter(f).length) / Math.max(1, roads.length));
-    facts.roads = { count: built.count, measuredWidths: share((r) => r.measuredWidth), sidewalks: share((r) => !r.tunnel && (r.sides?.left || r.sides?.right)) };
+    facts.roads = { count: built.count, measuredWidths: share((r) => r.measuredWidth), fitted: share((r, i) => local[i].fitted), sidewalks: share((r, i) => !r.tunnel && (local[i].sides?.left || local[i].sides?.right)) };
     for (const [mat, p] of built.parts) {
       if (!p.pos.length) continue;
       const m = new THREE.Mesh(geom(p.pos, p.uv), mat);
@@ -484,10 +690,14 @@ export function buildModel({ buildings, proj, ground, radius, ortho = null, natu
     treeCount,
     facts: { ...facts, water: waters.length, facades: facades ? 'photo library' : 'drawn' },
     // for the GeoJSON export: buildings (lat/lon outlines + what was built), trees and water (local)
-    exportData: { buildings: exportBuildings, trees: exportTrees, water: waters.map((w) => ({ outer: w.outer, holes: w.holes, level: w.level })) },
+    exportData: { buildings: exportBuildings, trees: exportTrees, water: waters.map((w) => ({ outer: w.outer, holes: w.holes, level: w.level })),
+      // the roads as built (widths and sidewalks fitted between the buildings), lat/lon lines
+      roads: roads ? roads.map((r, i) => (localRoads[i].fitted ? { ...r, width: localRoads[i].width, lanes: localRoads[i].lanes, sides: localRoads[i].sides, fitted: true } : r)) : null },
     spawn: findSpawn(footprints, ground, radius, (e, n) => !!waterAt(e, n)),
     // model frame (x = east, z = -north) for the world's animated water
     water: waters.map((w) => ({ level: w.level, outer: w.outer.map(([e, n]) => [e, -n]), holes: w.holes.map((h) => h.map(([e, n]) => [e, -n])) })),
+    // walk paths and car lanes (model frame) for people and traffic, not part of the model
+    traffic,
   };
 }
 
@@ -558,8 +768,63 @@ function plainVersion(mat) {
   if (mat.color) colour.multiply(mat.color);
   const m = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.9 });
   m.name = `plain-${mat.name}`;
+  m.userData.mean = '#ffffff'; // (already plain: its own stand-in is itself, colour for colour)
   plainCache.set(mat, m);
   return m;
+}
+
+const FLOOR_H = 3.2;
+
+/**
+ * GHS-BUILT-H gives each cell the average height of all its buildings, footprint-weighted. The
+ * ones with a mapped height (often the towers: tall buildings are the first to get one) are part of
+ * that average: what remains for the others is (average × all footprints − mapped height ×
+ * footprint) / unmapped footprints. Returns cell key → that remainder / the cell's average
+ * (0.35 to 1.2: footprints missing from the map, or a cell that is mostly outside the data, make it
+ * rough), for the cells within maxDist metres of the centre.
+ */
+function unmappedShare(buildings, grid, proj, maxDist) {
+  const cells = new Map();
+  for (const b of buildings) {
+    const r = b.outer.map(([la, lo]) => proj.toLocal(la, lo)), c = centroid(r);
+    if (Math.hypot(c[0], c[1]) > maxDist) continue;
+    const { key, h } = grid.cell(...proj.toLatLon(c[0], c[1]));
+    if (!(h > 0)) continue;
+    const a = Math.abs(signedArea(r));
+    const s = cells.get(key) || cells.set(key, { h, all: 0, mapped: 0, unmapped: 0 }).get(key);
+    s.all += a;
+    if (b.heightDefault) s.unmapped += a; else s.mapped += a * ((b.minHeight || 0) + b.height);
+  }
+  const out = new Map();
+  for (const [key, s] of cells) if (s.unmapped > 0) out.set(key, Math.min(1.2, Math.max(0.35, (s.h * s.all - s.mapped) / (s.unmapped * s.h))));
+  return out;
+}
+
+/**
+ * A height for a building whose source only gave a default (OSM without height or floor count),
+ * from the average building height of the 100 m cell around it (GHS-BUILT-H), less what the mapped
+ * buildings there already account for (unmappedShare). The cell mixes
+ * everything standing in it, so the footprint decides how much of it applies: a free-standing
+ * small building is a house (1 floor under 40 m², else at most 2), a tiny one a shed; attached
+ * rows and larger buildings take the cell's height, varied by up to ±20 % per building (stable) and
+ * rounded to whole floors of 3.2 m; a building tagged as a house at most 2 floors, a garage or shed 1.
+ * A place of worship is one tall hall (6.4 m), whatever the block around it.
+ * Returns { height, floors, heightSource, heightFrom? } or null.
+ */
+// where suburban houses are large (USA, Canada, Australia, New Zealand): a free-standing building up
+// to 350 m² is a house of one or two storeys
+const SPRAWL = new Set(['nam', 'sbl', 'oce']);
+function estimateHeight(b, cellH, area, attached, c, houseArea = 220) {
+  if (/church|temple|mosque|stupa|worship/.test(b.tags?.building || '')) return { height: 6.4, floors: 0, heightIsTotal: false, heightSource: 'estimated' }; // one tall hall, whatever the block
+  if (!(cellH > 0)) return null;
+  let floors = cellH / FLOOR_H;
+  if (area < 25) floors = 1;
+  else if (/^(castle|monument|house|detached|semidetached_house|bungalow|villa|farm|farmhouse|cabin|terrace)$/.test(b.tags?.building || '')) floors = Math.min(floors, 2);
+  else if (/^(garage|garages|shed|carport|kiosk|roof|hut)$/.test(b.tags?.building || '')) floors = 1;
+  else if (!attached && area < houseArea) floors = Math.min(floors, area < 40 ? 1 : 2);
+  const s = Math.sin(c[0] * 12.9898 + c[1] * 78.233 + 5.31) * 43758.5453;
+  floors = Math.max(1, Math.round(floors * (0.8 + 0.4 * (s - Math.floor(s)))));
+  return { height: floors * FLOOR_H + 0.8, floors, heightIsTotal: false, heightSource: 'estimated', heightFrom: 'GHS-BUILT-H' }; // (a guessed roof goes on top)
 }
 
 /** Indexes of buildings whose outline comes within ~0.8 m of another's (shared walls, row houses). */
@@ -726,6 +991,9 @@ function buildTerrain(ground, size, res, material, banks = null, wallMaterial = 
   const E = (v) => pos[v * 3], N = (v) => -pos[v * 3 + 2];
   const addVertex = (e, h, n) => { pos.push(...v3(e, h, n)); uv.push((e + size) / (2 * size), (n + size) / (2 * size)); return pos.length / 3 - 1; };
   const wall = { pos: [], uv: [] };
+  // the sea's banks are cliffs and beaches, not quays: drawn in the ground's own material (the photo
+  // seen from above, as the slope they replace was), not in quay stone
+  const cliff = { pos: [], uv: [] };
   const mixed = new Set();
 
   // Crossing on the grid side between vertex p (land) and q (water), shared by the two cells of
@@ -742,7 +1010,7 @@ function buildTerrain(ground, size, res, material, banks = null, wallMaterial = 
     let hTop = banks.top(e, n, (pe - qe) / dl, (pn - qn) / dl);
     if (shelf[p]) hTop = Math.max(hTop, pos[p * 3 + 1]); // the land corner went onto a quay shelf: the wall rises to it
     const hLow = Math.min(hTop - 0.5, banks.low(water[q], e, n));
-    const c = { e, n, hTop, hLow, top: addVertex(e, hTop, n), low: addVertex(e, hLow, n) };
+    const c = { e, n, hTop, hLow, top: addVertex(e, hTop, n), low: addVertex(e, hLow, n), sea: !!water[q].atSea };
     crossings.set(k, c);
     return c;
   };
@@ -756,7 +1024,12 @@ function buildTerrain(ground, size, res, material, banks = null, wallMaterial = 
     const toLand = (le - c1.e) * sy - (ln - c1.n) * sx; // side of the land relative to c1 → c2
     const order = toLand > 0 ? [0, 1, 2, 0, 2, 3] : [0, 3, 2, 0, 2, 1];
     const uvs = [[0, c1.hTop / 3], [len / 3, c2.hTop / 3], [len / 3, c2.hLow / 3], [0, c1.hLow / 3]];
-    for (const k of order) { const [e, h, n] = q[k]; wall.pos.push(...v3(e, h, n)); wall.uv.push(...uvs[k]); }
+    const out = c1.sea && c2.sea ? cliff : wall;
+    for (const k of order) {
+      const [e, h, n] = q[k];
+      out.pos.push(...v3(e, h, n));
+      out.uv.push(...(out === cliff ? [(e + size) / (2 * size), (n + size) / (2 * size)] : uvs[k]));
+    }
   };
 
   // ---- Quay and retaining walls on land. The 1 m elevation model smooths a 5 m quay wall into a
@@ -787,20 +1060,26 @@ function buildTerrain(ground, size, res, material, banks = null, wallMaterial = 
       let lo = Infinity, hi = -Infinity;
       for (const h of hs) { if (h < lo) lo = h; if (h > hi) hi = h; }
       if (hi - lo < WALL_GAP) continue;
-      let nLo = 0, nHi = 0;
-      for (const h of hs) { if (h < lo + SHELF) nLo++; else if (h > hi - SHELF) nHi++; }
+      // the two levels: within a quarter of the gap of the lowest and the highest point (a lower quay
+      // slopes a little towards the river, more than SHELF across its width); a quay has few points
+      // in between (the wall's foot, smoothed by the model), a hillside as many as on its levels
+      const band = Math.max(SHELF, (hi - lo) * 0.25);
+      let nLo = 0, nHi = 0, sLo = 0, sHi = 0;
+      for (const h of hs) { if (h < lo + band) { nLo++; sLo += h; } else if (h > hi - band) { nHi++; sHi += h; } }
       const need = Math.max(4, hs.length * 0.06); // a narrow lower quay is only a few vertices wide
-      if (nLo < need || nHi < need) continue; // no flat shelves: a hillside
+      if (nLo < need || nHi < need) continue; // no flat shelves
+      if (hs.length - nLo - nHi > Math.min(nLo, nHi)) continue; // a slope, not two levels
       const mid = (lo + hi) / 2;
       // by the water: snapped too (the bank wall then rises to the shelf), but no wall cut of its own
-      shelf[v] = { up: H0[v] > mid, mid, lo, hi, edge: nearWater(v) };
+      // (levels: the mean height of each level's points, where the slope's vertices are pressed)
+      shelf[v] = { up: H0[v] > mid, mid, lo, hi, band, levels: [sLo / nLo, sHi / nHi], edge: nearWater(v) };
     }
   }
-  // the slope's vertices go onto their shelf
+  // the slope's vertices go onto their shelf (the levels' own points stay as they are)
   for (let v = 0; v < w * w; v++) {
     const q = shelf[v];
-    if (!q || H0[v] <= q.lo + SHELF || H0[v] >= q.hi - SHELF || onRoad(E(v), N(v))) continue; // roads keep their ground
-    pos[v * 3 + 1] = q.up ? q.hi : q.lo;
+    if (!q || H0[v] <= q.lo + q.band || H0[v] >= q.hi - q.band || onRoad(E(v), N(v))) continue; // roads keep their ground
+    pos[v * 3 + 1] = q.levels[q.up ? 1 : 0];
   }
   // beside ramps (kept off the shelves) the elevation model's lumps become an even slope: a few
   // smoothing passes, the ramp itself and everything else staying put
@@ -831,7 +1110,10 @@ function buildTerrain(ground, size, res, material, banks = null, wallMaterial = 
     }
     return offRoad.get(k);
   };
-  const isWall = (p, q) => shelf[p] && shelf[q] && !shelf[p].edge && !shelf[q].edge && shelf[p].up !== shelf[q].up && hasRoom(p, q);
+  // next to the water only where a street runs on the vertex: a lower quay too narrow to have points
+  // off the bank (a vertex on the bank's own slope is no quay, the bank cut does the wall there)
+  const quayOk = (v) => !shelf[v].edge || onRoad(E(v), N(v));
+  const isWall = (p, q) => shelf[p] && shelf[q] && quayOk(p) && quayOk(q) && shelf[p].up !== shelf[q].up && hasRoom(p, q);
   // the wall's foot on a grid side between an upper vertex p and a lower one q: where the original
   // ground crosses the middle height
   const wallCrossing = (p, q) => {
@@ -952,6 +1234,7 @@ function buildTerrain(ground, size, res, material, banks = null, wallMaterial = 
     walls = new THREE.Mesh(geom(wall.pos, wall.uv), wallMaterial);
     walls.name = 'quays';
   }
+  const cliffs = cliff.pos.length ? Object.assign(new THREE.Mesh(geom(cliff.pos, cliff.uv), material), { name: 'cliffs' }) : null;
   // Height at any point, interpolated on the same triangles as the mesh (diagonal NE–SW); in a cell
   // cut by a bank, a land point takes the ground itself (the cut surface follows it closely).
   const heightAt = (e, n) => {
@@ -993,7 +1276,7 @@ function buildTerrain(ground, size, res, material, banks = null, wallMaterial = 
     for (let v = 0; v < w * w; v++) if (under(E(v), N(v))) { a.setY(v, pos[v * 3 + 1] - depth); moved++; }
     if (moved) { a.needsUpdate = true; g.computeVertexNormals(); }
   };
-  return { mesh: m, walls, heightAt, sink };
+  return { mesh: m, walls, cliffs, heightAt, sink };
 }
 
 function geom(pos, uv) {

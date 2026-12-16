@@ -7,6 +7,7 @@ export default `
     uniform sampler2D fogTexture;
     uniform float fogTextureEnabled;
     uniform vec3 fogTextureCubeUVSize;
+    uniform vec2 fogEdge;
     varying vec3 vFogPosition;
 
     #define fogCubeUVMinMipLevel 4.0

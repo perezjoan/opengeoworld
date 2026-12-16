@@ -82,6 +82,12 @@ class Shared {
             value: new Vector3(0, 0, 0),
         };
 
+        // Edge fog: geometry whose |x| or |z| (world) lies between x and y fades into the far fog
+        // colour, so a bounded world (a square of terrain) melts into the sky. y <= 0: off.
+        this.fogEdge = {
+            value: new Vector2(0, 0),
+        };
+
         this.isDynamicRendering = {
             value: 0,
         };

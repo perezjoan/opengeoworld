@@ -132,7 +132,7 @@ const v3 = (e, h, n) => [e, h, -n];
  */
 const SLAB = 1.2, PARAPET = 0.9;
 function bridgeSlab(out, r, pts, ns, cum, lift, inside) {
-  const W = r.width / 2 + (r.sides?.left || r.sides?.right ? SIDEWALK_W : 0) + 0.25;
+  const W = r.width / 2 + (r.sides?.left || r.sides?.right ? r.sidewalkW ?? SIDEWALK_W : 0) + 0.25;
   const top = lift(ROAD_UP);
   const deck = pts.map((p, i) => top(p, i));
   // underside: o0 < o1 gives the downward-facing winding
@@ -178,9 +178,12 @@ function ribbon(out, pts, ns, cum, o0, o1, zAt, uPeriod, inside) {
  * roads: [{ line: [[e,n]…], width, kind: 'road'|'path', lanes, sidewalk: 0|1|2 (none/left+right…),
  *           sides: { left, right }, bridge, tunnel }] in local metres.
  * terrainAt(e, n): height of the terrain mesh. size: half-size of the terrain square.
+ * onLine({ r, pts, ns, lift, up, sidewalk }): optional, called for each road built with its resampled
+ * centreline, left normals, height function, heights above the ground (up.road, up.walk) and the
+ * sidewalk width (traffic.js lays people and cars on them).
  * Returns { parts: Map(material → { pos, uv }), count }.
  */
-export function buildRoads(roads, { terrainAt, size, kit, waterFloor = () => -Infinity }) {
+export function buildRoads(roads, { terrainAt, size, kit, waterFloor = () => -Infinity, onLine = null }) {
   const parts = new Map();
   const part = (m) => { if (!parts.has(m)) parts.set(m, { pos: [], uv: [] }); return parts.get(m); };
   const inside = ([e, n]) => Math.abs(e) <= size && Math.abs(n) <= size;
@@ -202,14 +205,28 @@ export function buildRoads(roads, { terrainAt, size, kit, waterFloor = () => -In
     // at most, and landing on the ground at the street's other end; never below the ground
     const RAMP = 0.12;
     const ramp = (deck, s, far) => { const even = deck + (far - deck) * (s / (total || 1)); return far >= deck ? even : Math.min(deck - RAMP * s, even); };
+    // Beside a quay or retaining wall the terrain under a road has two levels a few metres apart, and
+    // the samples of a road (or of its sidewalk, 2 m further out) that fall on the other level turned
+    // into spikes. So: along the centreline, a sample more than 1 m off the median of its 5 neighbours
+    // takes that median (a real slope never jumps like that in 2.5 m steps); across, an edge point
+    // rises at most 0.2 m + 10 % of its distance above the centre (more is a wall or a bank: the edge
+    // goes into it) and drops at most 0.5 m + 35 % (more is a wall's top: it overhangs a little
+    // instead of draping down the wall).
+    const raw = pts.map(ground);
+    const centre = raw.map((z, i) => {
+      const win = raw.slice(Math.max(0, i - 2), i + 3).sort((a, b) => a - b), med = win[win.length >> 1];
+      return Math.abs(z - med) > 1 ? med : z;
+    });
     const lift = (up) => (p, i) => {
-      let g = ground(p) + up;
+      const o = Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]);
+      let g = Math.min(centre[i] + 0.2 + 0.1 * o, Math.max(centre[i] - 0.5 - 0.35 * o, ground(p))) + up;
       if (r.bridge) return Math.max(g, z0 + (z1 - z0) * (cum[i] / (total || 1)) + up + 0.4);
       if (r.ramp?.[0] != null) g = Math.max(g, ramp(r.ramp[0] + up + 0.4, cum[i], z1 + up));
       if (r.ramp?.[1] != null) g = Math.max(g, ramp(r.ramp[1] + up + 0.4, total - cum[i], z0 + up));
       return g;
     };
-    const w = r.width / 2;
+    const w = r.width / 2, sw = r.sidewalkW ?? SIDEWALK_W; // sidewalks: narrower where the street is fitted between buildings (mesh.js)
+    onLine?.({ r, pts, ns, lift, up: { road: ROAD_UP, walk: WALK_UP }, sidewalk: sw });
     if (r.kind === 'rail') {
       ribbon(part(kit.rail), pts, ns, cum, w, -w, lift(RAIL_UP), 2.4, inside);
     } else if (r.kind === 'tram') {
@@ -221,8 +238,8 @@ export function buildRoads(roads, { terrainAt, size, kit, waterFloor = () => -In
     } else {
       ribbon(part(r.lanes >= 2 && r.width >= 6 ? kit.roadLine : kit.road), pts, ns, cum, w, -w, lift(ROAD_UP), DASH, inside);
       // sidewalks: v = 0 outside, v = 1 at the curb (curb stones drawn there in the texture)
-      if (r.sides?.left) ribbon(part(kit.sidewalk), pts, ns, cum, w + SIDEWALK_W, w, lift(WALK_UP), 2, inside);
-      if (r.sides?.right) ribbon(part(kit.sidewalk), pts, ns, cum, -w - SIDEWALK_W, -w, lift(WALK_UP), 2, inside);
+      if (r.sides?.left) ribbon(part(kit.sidewalk), pts, ns, cum, w + sw, w, lift(WALK_UP), 2, inside);
+      if (r.sides?.right) ribbon(part(kit.sidewalk), pts, ns, cum, -w - sw, -w, lift(WALK_UP), 2, inside);
     }
     if (r.bridge && kit.bridge) bridgeSlab(part(kit.bridge), r, pts, ns, cum, lift, inside);
     count++;

@@ -136,7 +136,7 @@
     "fog": {
       "name": "Fog",
       "id": "fog",
-      "fadeColor": "#87CEEB",
+      "fadeColor": "#bccbd8",
       "kit": "cyber",
       "near": 50,
       "type": "fog",
@@ -150,43 +150,25 @@
       "kit": "cyber",
       "type": "background",
       "options": {
-        "type": "image",
+        "type": "backdrop",
         "color": "#87CEEB",
-        "skyOpts": {
-          "elevation": 2,
-          "turbidity": 4,
-          "mieCoefficient": 0.005,
-          "rayleigh": 3,
-          "azimuth": 180,
-          "mieDirectionalG": 0.07
-        },
-        "imageId": "custom",
-        "imagePath": "/assets/04_2jpg.jpg",
-        "imageFormat": ".jpg"
-      },
-      "_version": 1772123695767
-    },
-    "envmap": {
-      "name": "Environment Map",
-      "id": "envmap",
-      "kit": "cyber",
-      "type": "envmap",
-      "options": {
-        "type": "image",
-        "imageId": "studio",
-        "imageFormat": "hdr",
-        "position": {
-          "x": 0,
-          "y": 0,
-          "z": 0
+        "backdropOpts": {
+          "floor": "#d2dee7",
+          "horizon": "#d2dee7",
+          "wall": "#8db4dc",
+          "top": "#4f86c6",
+          "step1": 0,
+          "step2": 0.5,
+          "step3": 0.62,
+          "step4": 1
         }
       },
-      "_version": 1769528679378
+      "_version": 1772123695767
     },
     "lighting": {
       "name": "Lighting",
       "id": "lighting",
-      "intensity": 1,
+      "intensity": 1.25,
       "lightDirection": {
         "x": 0.5,
         "y": -1,
@@ -204,7 +186,11 @@
       "near": 1,
       "type": "lighting",
       "_version": 1769775851149,
-      "enabled": true
+      "enabled": true,
+      "color": "#fff2e0",
+      "ambient": 0.2,
+      "toneMapping": "neutral",
+      "exposure": 1
     },
     "Player": {
       "name": "Player",

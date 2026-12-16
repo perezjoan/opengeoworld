@@ -102,6 +102,7 @@ export default class LightingMaterial extends MeshStandardMaterial {
             shader.uniforms.fogTexture = Shared.fogTexture;
             shader.uniforms.fogTextureEnabled = Shared.fogTextureEnabled;
             shader.uniforms.fogTextureCubeUVSize = Shared.fogTextureCubeUVSize;
+            shader.uniforms.fogEdge = Shared.fogEdge;
 
             shader.uniforms = Object.assign(shader.uniforms, this.uniforms);
 

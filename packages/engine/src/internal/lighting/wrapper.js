@@ -5,6 +5,10 @@ import {
   DirectionalLight,
   AmbientLight,
   PCFSoftShadowMap,
+  NoToneMapping,
+  NeutralToneMapping,
+  ACESFilmicToneMapping,
+  AgXToneMapping,
   Vector3,
   Matrix4,
   Frustum,
@@ -28,6 +32,13 @@ const SHADOW_MAP_WIDTH = 2048;
 const v3 = new Vector3();
 
 const DEBUG_REAL_TIME_SHADOW = false;
+
+const TONE_MAPPINGS = {
+  none: NoToneMapping,
+  neutral: NeutralToneMapping,
+  aces: ACESFilmicToneMapping,
+  agx: AgXToneMapping,
+};
 
 export default class LightingWrapper extends Object3D {
   constructor(opts = {}, scene) {
@@ -217,6 +228,8 @@ export default class LightingWrapper extends Object3D {
 
       this.toggleHelpers(false);
 
+      Renderer.toneMapping = NoToneMapping;
+
       if (this.directionalLightRealTime.parent) {
         this.directionalLightRealTime.parent.remove(
           this.directionalLightRealTime
@@ -329,6 +342,8 @@ export default class LightingWrapper extends Object3D {
 
       this.directionalLight.intensity = this.opts.intensity * Math.PI;
 
+      this.applyLook();
+
       this.directionalLight.target.position.copy(
         this.directionalLight.position
       );
@@ -377,6 +392,28 @@ export default class LightingWrapper extends Object3D {
     } else {
       this.desactivate();
     }
+  }
+
+  /**
+   * Optional look settings (cheap, checked every frame):
+   *   color          sun colour ("#rrggbb")
+   *   ambient        ambient strength (x PI; default 0.5 while the lighting is on)
+   *   toneMapping    "none" | "neutral" | "aces" | "agx" (default none), exposure (default 1)
+   */
+  applyLook() {
+    const o = this.opts;
+
+    if (o.color && o.color !== this._color) {
+      this._color = o.color;
+      this.directionalLight.color.set(o.color);
+    }
+
+    this.ambientLight.intensity = (o.ambient ?? 0.5) * Math.PI;
+
+    const tm = TONE_MAPPINGS[o.toneMapping] ?? NoToneMapping;
+    if (Renderer.toneMapping !== tm) Renderer.toneMapping = tm;
+    const exposure = o.exposure ?? 1;
+    if (Renderer.toneMappingExposure !== exposure) Renderer.toneMappingExposure = exposure;
   }
 
   detectSceneChange() {

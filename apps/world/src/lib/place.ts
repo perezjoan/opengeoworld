@@ -2,6 +2,8 @@
 // IndexedDB (same origin: the web app and the world are served from the same site). Nothing is
 // uploaded anywhere. Keep DB_NAME / STORE / KEY in sync with apps/web/src/place-store.js.
 
+import { applyLook } from "@/lib/look";
+
 const DB_NAME = "opengeoworld";
 const STORE = "places";
 const KEY = "current";
@@ -16,6 +18,8 @@ export interface PlaceMeta {
   minY?: number;
   /** Water bodies (model frame x/z + level), drawn as animated water by the world. */
   water?: { level: number; outer: [number, number][]; holes: [number, number][][] }[];
+  /** Walk paths and car lanes (model frame) with how many walkers and cars: see apps/web/src/traffic.js. */
+  traffic?: { walks: { p: Float32Array; w: number }[]; lanes: unknown[]; density?: unknown; leftHand?: boolean; scooters?: number; parkSpots?: Float32Array | null; parkWeights?: Float32Array | null; people: number; cars: number; park?: number } | null;
   /** "drone": start flying above the place (default), "walk": on foot at the spawn point. */
   start?: "drone" | "walk";
   attribution?: string[];
@@ -123,5 +127,7 @@ export function applyPlace<T extends { components: Record<string, any> }>(game: 
       if (c.type === "terrain") c.position = { ...(c.position ?? { x: 0, z: 0 }), y: round(meta.minY - 3) };
     }
   }
+
+  applyLook(comps, meta);
   return game;
 }

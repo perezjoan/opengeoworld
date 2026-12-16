@@ -74,6 +74,7 @@
               <option value="ign">IGN BD TOPO (France, measured heights)</option>
               <option value="tiles">OpenStreetMap, vector tiles (worldwide, fast)</option>
               <option value="osm">OpenStreetMap, Overpass (worldwide, roof and material tags, slower)</option>
+              <option value="overture">Overture Maps (OpenStreetMap + Google &amp; Microsoft footprints: fills gaps outside Europe)</option>
             </select>
           </label>
           <label class="field">
@@ -91,6 +92,7 @@
               <label class="check"><input id="nature" type="checkbox" checked /> Trees &amp; water</label>
               <label class="check"><input id="roads" type="checkbox" checked /> Roads</label>
               <label class="check"><input id="rails" type="checkbox" checked /> Railways</label>
+              <label class="check" title="Walkers and cars placed at random on sidewalks and roads (not in the downloads); how many follows the population density (GHS-POP). Off by default."><input id="traffic" type="checkbox" /> People and traffic</label>
             </div>
           </div>
           <details class="gen" open>
@@ -99,7 +101,7 @@
             <div class="checks">
               <label class="check" title="Generic photo tiles picked from the building's type and material, not the real facade"><input id="genFacades" type="checkbox" checked /> Facade photos</label>
               <label class="check" title="Pitched roofs for houses whose data says nothing about the roof"><input id="genRoofs" type="checkbox" checked /> Guessed house roofs</label>
-              <label class="check" title="Trees planted at random in woods and parks (mapped street trees stay)"><input id="genTrees" type="checkbox" checked /> Trees in woods &amp; parks</label>
+              <label class="check" title="Trees planted at random in woods and parks, and where the aerial photo shows tree crowns (mapped street trees stay)"><input id="genTrees" type="checkbox" checked /> Trees in woods &amp; parks</label>
               <label class="check" title="Sidewalks assumed from the street type, not mapped"><input id="genSidewalks" type="checkbox" checked /> Sidewalks</label>
               <label class="check" title="Dashed centre lines drawn on wide roads"><input id="genMarkings" type="checkbox" checked /> Road markings</label>
             </div>
@@ -211,6 +213,9 @@
       <tr><td>Aerial imagery</td><td>USGS NAIP (US), PDOK (NL), swisstopo (CH), basemap.at (AT), PNOA (ES), GSI (JP)</td><td>public domain / CC BY 4.0 / free with credit</td></tr>
       <tr><td>Terrain</td><td>USGS 3DEP (US), GSI DEM (Japan)</td><td>public domain / free with credit</td></tr>
       <tr><td>Terrain</td><td>AWS Terrain Tiles (Mapzen / Tilezen)</td><td>see the AWS registry</td></tr>
+      <tr><td>Population (how many people and cars)</td><td>GHS-POP R2023A, European Commission JRC (Schiavina et al. 2023), via the JRC's open data on AWS</td><td>CC BY 4.0</td></tr>
+      <tr><td>Building heights where the map has none (estimated)</td><td>GHS-BUILT-H R2023A, European Commission JRC (Pesaresi &amp; Politis 2023), via the JRC's open data on AWS</td><td>CC BY 4.0</td></tr>
+      <tr><td>Buildings (Overture option)</td><td>Overture Maps Foundation: © OpenStreetMap contributors, Google Open Buildings, Microsoft ML Buildings and others</td><td>ODbL</td></tr>
       <tr><td>Geoid (3D Tiles heights)</td><td>EGM96, NGA / NASA (via GeographicLib)</td><td>public domain</td></tr>
       <tr><td>Aerial imagery</td><td>Esri World Imagery (Esri, Maxar, Earthstar Geographics, GIS User Community)</td><td>Esri terms of use</td></tr>
       <tr><td>Aerial imagery</td><td>Sentinel-2 cloudless by EOX (last resort)</td><td>CC BY-NC-SA 4.0 (non-commercial)</td></tr>

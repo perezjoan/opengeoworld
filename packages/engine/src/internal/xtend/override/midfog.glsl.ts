@@ -35,6 +35,12 @@ export default `
         1.0
     );
 
+    // Edge fog: the bounded world fades out towards its border, whatever the camera distance.
+    if (fogEdge.y > 0.0) {
+        float edgeDist = max(abs(vFogPosition.x), abs(vFogPosition.z));
+        boostedFogFactor = max(boostedFogFactor, smoothstep(fogEdge.x, fogEdge.y, edgeDist));
+    }
+
     if (fogTextureEnabled > 0.5) {
         vec3 p = fogView / fogViewLen;
         farColor = fogTextureCubeUV(fogTexture, -p, 0.0).rgb;

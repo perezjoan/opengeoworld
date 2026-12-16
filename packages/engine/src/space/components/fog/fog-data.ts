@@ -60,4 +60,14 @@ export interface FogComponentData extends Component3DData {
    * Defaults to `"#054d73"`.
    */
   fadeColor?: string;
+
+  /**
+   * Edge fog for a bounded world centred on the origin: geometry whose world |x| or |z| lies
+   * between `edgeNear` and `edgeFar` (metres) fades into the far fog colour, whatever the camera
+   * distance, so the border of the world melts into the sky. `edgeFar` 0 (the default) turns it off.
+   */
+  edgeNear?: number;
+
+  /** See {@link FogComponentData.edgeNear}. */
+  edgeFar?: number;
 }

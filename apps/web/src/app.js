@@ -2,17 +2,19 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { makeProjection, fetchBuildings, fetchBuildingsIGN, fetchElevation, fetchElevationIGN, fetchElevationUSGS, fetchElevationGSI, inUS, inJapan, fetchImagery, fetchNatureIGN, fetchRoadsIGN, fetchTreesOSM } from './data.js';
+import { makeProjection, fetchBuildings, fetchBuildingsIGN, fetchElevation, fetchElevationIGN, fetchElevationUSGS, fetchElevationGSI, inUS, inJapan, fetchImagery, fetchNatureIGN, fetchRoadsIGN, fetchTreesOSM, fetchPopulationGHS, GHS_POP, fetchBuildingHeightGHS, GHS_BUILT_H } from './data.js';
+import { createTraffic, trafficCounts, densityGrid } from './traffic.js';
 import { buildModel, terrainHalfSize, alternates } from './mesh.js';
 import { loadFacadeLibrary } from './facades.js';
 import { saveCurrentPlace } from './place-store.js';
-import { fetchOSMVectorTiles, VECTOR_TILES_ATTRIBUTION } from './vectortiles.js';
+import { fetchOSMVectorTiles, VECTOR_TILES_ATTRIBUTION, markHeritage } from './vectortiles.js';
+import { fetchBuildingsOverture, OVERTURE_ATTRIBUTION } from './overture.js';
 import { setLibertyStyle } from './basemap.js';
 import { placeToGeoJSON, tilesetJson, zip, geoidUndulation } from './export.js';
 import { VERSION } from './version.js';
 
 document.querySelectorAll('.app-version').forEach((el) => { el.textContent = `v${VERSION}`; });
-import { inFrance } from './geo.js';
+import { inFrance, scooterShare, facadeRegion } from './geo.js';
 
 // The world app is served from the same site, in the world/ folder next to this page
 // (static hosting in production, proxied by serve.mjs in development).
@@ -45,6 +47,7 @@ function startOver() {
   cache.key = null; cache.data.clear();
   treesFailed.key = null;
   if (state.model) { scene.remove(state.model); dispose(state.model); }
+  setTraffic(null);
   state.model = null; state.builtFor = null; state.stats = null; state.maxStep = 1;
   const frame = $('world');
   frame.onload = null;
@@ -230,7 +233,7 @@ const camera = new THREE.PerspectiveCamera(50, 1, 1, 20000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 // local dev only: a handle on the preview for checks and screenshots
-if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__ogwPreview = { camera, controls, scene, renderer };
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__ogwPreview = { camera, controls, scene, renderer, pick: (lat, lon) => pick(lat, lon), state };
 new ResizeObserver(() => {
   const w = view.clientWidth, h = view.clientHeight;
   if (!w || !h) return;
@@ -238,7 +241,95 @@ new ResizeObserver(() => {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }).observe(view);
-renderer.setAnimationLoop(() => { if (view.classList.contains('on')) { controls.update(); renderer.render(scene, camera); } });
+let lastFrame = performance.now();
+renderer.setAnimationLoop((now) => {
+  const dt = (now - lastFrame) / 1000;
+  lastFrame = now;
+  if (!view.classList.contains('on')) return;
+  controls.update();
+  state.trafficSim?.update(dt, camera, controls.target); // the crowd gathers where the view is aimed
+  renderer.render(scene, camera);
+});
+
+// ---------- people and traffic (preview; the world gets the same paths and counts) ----------
+
+/** Replace the preview's walkers and cars (null: none). */
+function setTraffic(traffic) {
+  if (state.trafficSim) { scene.remove(state.trafficSim.object); state.trafficSim.dispose(); }
+  state.traffic = traffic;
+  state.trafficSim = traffic?.counts.people || traffic?.counts.cars || traffic?.counts.park ? createTraffic(THREE, traffic.data, traffic.counts) : null;
+  if (state.trafficSim) scene.add(state.trafficSim.object);
+  showTraffic();
+}
+const showTraffic = () => { if (state.trafficSim) state.trafficSim.object.visible = $('traffic').checked && $('roads').checked; };
+
+/**
+ * How many walkers and cars, from the population density: GHS-POP when it could be read, else
+ * estimated from the share of the ground covered by buildings. The crowd stays around the viewer,
+ * so what counts is the lived-in part of the place (the busiest tenth of it), not the mean, which
+ * woods, fields and rivers bring down; weighed (geometric mean) against the mean within 1.5 km, so
+ * a village's compact core, dense at 100 m, still gets a village's crowd, and a city a city's.
+ */
+const AROUND = 1500;
+function trafficFor(res, popAt, proj, R) {
+  if (!res.traffic) return null;
+  let density, mean = null, busiest = null, around = null;
+  const estimated = !popAt;
+  const local = popAt && ((e, n) => popAt(...proj.toLatLon(e, n)));
+  if (local) {
+    const v = [];
+    for (let e = -R; e <= R; e += 25) for (let n = -R; n <= R; n += 25) if (e * e + n * n <= R * R) v.push(local(e, n));
+    v.sort((a, b) => a - b);
+    mean = v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
+    busiest = v[Math.floor(v.length * 0.9)] || 0;
+    let sum = 0, k = 0;
+    for (let e = -AROUND; e <= AROUND; e += 100) for (let n = -AROUND; n <= AROUND; n += 100) if (e * e + n * n <= AROUND * AROUND) { sum += local(e, n); k++; }
+    around = sum / Math.max(1, k);
+    density = Math.sqrt(Math.max(busiest, around * 0.5) * Math.max(1, around)); // (a big park in a city: few residents, many people about)
+  } else {
+    // ~25 000 residents/km² at half the ground built (central Paris), ~1 000 at 10 %, ~30 in the countryside
+    density = Math.min(30000, 60000 * Math.pow(res.traffic.coverage, 1.4));
+  }
+  const counts = trafficCounts(density, res.traffic, phone.matches ? { maxPeople: 400, maxCars: 200 } : undefined); // phones: a lighter crowd
+  // people in the parks (talking, sitting, reading, children playing), on top of the walkers
+  const park = parkCrowd(res.traffic, local, local ? around : density, phone.matches ? 250 : 600);
+  counts.park = park.count;
+  const data = { walks: res.traffic.walks, lanes: res.traffic.lanes, parkSpots: res.traffic.parkSpots || null, parkWeights: park.weights, leftHand: !!res.traffic.leftHand, scooters: scooterShare(proj.lat0, proj.lon0),
+    density: local ? densityGrid(local, terrainHalfSize(R)) : null };
+  return { data, counts, density, mean, busiest, around, parkNear: park.near, estimated, label: estimated ? 'estimated from the building coverage' : GHS_POP.label };
+}
+
+/**
+ * The people in the parks, from the people living around them: each park spot is weighed by the
+ * residents within a ten-minute walk (GHS-POP at the spot and on rings 350 m and 750 m out); the
+ * crowd is PARK_RATE people per m² of park for each resident/km² around, over the park area the
+ * viewer can see at once (about a 160 m circle). Central Paris (~22 000 residents/km² around): ~65
+ * people per hectare of park; a London park among offices (~7 000): ~20; a village green: one or two.
+ * Without GHS-POP: the density estimated from the building coverage, the same for every spot.
+ */
+const PARK_RATE = 3e-7, PARK_VIEW = Math.PI * 160 * 160;
+function parkCrowd(t, local, fallback, max) {
+  const spots = t.parkSpots, n = spots ? spots.length / 3 : 0;
+  if (!n) return { count: 0, weights: null, near: 0 };
+  let weights = null, near = fallback || 0;
+  if (local) {
+    weights = new Float32Array(n);
+    const ring = [];
+    for (const r of [350, 750]) for (let k = 0; k < 6; k++) ring.push([r * Math.cos((k * Math.PI) / 3 + r), r * Math.sin((k * Math.PI) / 3 + r)]);
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      const e = spots[i * 3], nn = -spots[i * 3 + 2];
+      let s = local(e, nn);
+      for (const [de, dn] of ring) s += local(e + de, nn + dn);
+      weights[i] = s / (ring.length + 1);
+      sum += weights[i];
+    }
+    near = sum / n;
+    for (let i = 0; i < n; i++) weights[i] = Math.max(weights[i], near * 0.1); // a far corner still gets a few
+  }
+  const count = Math.round(near * PARK_RATE * Math.min(t.parkArea || 0, PARK_VIEW));
+  return { count: Math.min(max, Math.max(near > 150 ? 2 : 0, count)), weights, near };
+}
 
 // ---------- build (step 2) ----------
 
@@ -258,13 +349,14 @@ async function fetchNature(lat, lon, R, osmTiles) {
   if (!I && !T) return { nature: null, roads: null, note: 'trees & water unavailable (sources not answering)' };
   return {
     nature: {
-      water: I?.water?.length ? I.water : T?.water || [],
+      // IGN's water has no sea: the coastline comes from the tiles' ocean polygons
+      water: I?.water?.length ? [...I.water, ...(T?.water || []).filter((w) => w.kind === 'sea')] : T?.water || [],
       // IGN woods/forests/hedges + OSM parks in France; OSM woods, parks and grass elsewhere
-      vegetation: [...(I?.vegetation || []), ...((T?.vegetation || []).filter((v) => !I || v.kind === 'park'))],
+      vegetation: [...(I?.vegetation || []), ...((T?.vegetation || []).filter((v) => !I || v.kind === 'park' || (v.kind === 'grass' && /^(park|garden|village_green|recreation_ground)$/.test(v.sub))))],
       trees: [],
       rows: [],
     },
-    sources: { water: I?.water?.length ? 'IGN BD TOPO' : T ? 'OSM (vector tiles)' : null, green: [I && 'IGN BD TOPO', T && 'OSM (vector tiles)'].filter(Boolean).join(' + ') },
+    sources: { water: I?.water?.length ? (T?.water?.some((w) => w.kind === 'sea') ? 'IGN BD TOPO + OSM sea (vector tiles)' : 'IGN BD TOPO') : T ? 'OSM (vector tiles)' : null, green: [I && 'IGN BD TOPO', T && 'OSM (vector tiles)'].filter(Boolean).join(' + ') },
     tiles: !!T,
     note: [I && 'IGN water & woods', T && 'OSM green & water (vector tiles)'].filter(Boolean).join(', '),
   };
@@ -325,15 +417,30 @@ async function build() {
   // OpenStreetMap from vector tiles (fast, a CDN): buildings, roads, water and green spaces in one go.
   const osmTiles = () => cached('osm-tiles', () => fetchOSMVectorTiles(lat, lon, R, () => {}), key);
 
+  // By a border (Strasbourg and Kehl, Lille, Geneva, Basel, Menton): IGN stops at it, the other side
+  // gets OpenStreetMap's buildings and roads (from the vector tiles) where IGN has none nearby. The
+  // outline of France is only good to ~5 km: any place within 5 km of it counts.
+  const reach = R * 1.1 + 5000;
+  const nearBorder = france && Array.from({ length: 16 }, (_, k) => proj.toLatLon(reach * Math.cos(k * Math.PI / 8), reach * Math.sin(k * Math.PI / 8))).some(([la, lo]) => !inFrance(la, lo));
+
   // Buildings from the chosen source; if it fails, try the next one (IGN only covers France).
   const getBuildings = async () => {
-    const order = src === 'ign' ? ['ign', 'tiles', 'osm'] : src === 'tiles' ? ['tiles', 'osm'] : ['osm', 'tiles'];
+    const order = src === 'ign' ? ['ign', 'tiles', 'osm'] : src === 'tiles' ? ['tiles', 'osm'] : src === 'overture' ? ['overture', 'tiles', 'osm'] : ['osm', 'tiles'];
     let lastErr;
     for (const s of order) {
       try {
-        const b = s === 'ign' ? await fetchBuildingsIGN(lat, lon, R, () => {}) : s === 'tiles' ? (await osmTiles()).buildings : await fetchBuildings(lat, lon, R, () => {});
+        let b = s === 'ign' ? await fetchBuildingsIGN(lat, lon, R, () => {}) : s === 'tiles' ? (await osmTiles()).buildings : s === 'overture' ? await fetchBuildingsOverture(lat, lon, R) : await fetchBuildings(lat, lon, R, () => {});
+        // Overture: its OSM outlines carry the building type, the others none: temples and churches
+        // from the places of worship in the vector tiles, as for the tiles' own buildings
+        if (s === 'overture') await osmTiles().then((t) => markHeritage(b, t.heritage), () => {});
         if (!b.length && s !== order[order.length - 1]) throw new Error('no buildings');
-        return { buildings: b, source: s };
+        let abroad = 0;
+        if (s === 'ign' && nearBorder) {
+          const more = await osmTiles().then((t) => beyond(b.map((x) => x.outer), t.buildings, (x) => x.outer, 40)).catch(() => []);
+          abroad = more.length;
+          b = [...b, ...more];
+        }
+        return { buildings: b, source: s, abroad };
       } catch (e) {
         lastErr = e;
         console.warn(`[ogw] buildings from ${s} failed:`, e.message);
@@ -361,14 +468,15 @@ async function build() {
   const wantRoads = $('roads').checked || isCached(france ? 'roads-ign' : 'osm-tiles');
   const wantRails = $('rails').checked || isCached('osm-tiles');
   const wantNature = $('nature').checked || isCached('nature');
+  const wantTraffic = $('traffic').checked || isCached('population');
   const fresh = [`buildings-${src}`, $('terrain').checked && 'terrain', imagery !== 'none' && `imagery-${imagery}`,
     wantNature && 'nature', wantRoads && france && 'roads-ign', (wantRoads || wantRails) && 'osm-tiles'].filter((n) => n && !isCached(n));
-  log(fresh.length ? 'Fetching buildings, terrain, imagery, roads, trees & water…' : 'Rebuilding from the data already downloaded…');
+  log(fresh.length ? `Fetching buildings, terrain, imagery, roads, trees & water…` : 'Rebuilding from the data already downloaded…');
   // Street trees (OSM, Overpass) are often slow: the build waits a few seconds for them at most;
   // later they are added by a quick re-mesh. A failure is remembered until the next Build click.
   const treesP = wantNature && treesFailed.key !== key
     ? cached('osm-trees', () => fetchTreesOSM(lat, lon, R, (m) => /round 2/.test(m) && console.log('[ogw] street trees: second round'), 40000), key) : null;
-  let [{ buildings, source }, terrainData, ortho, natureRes, ignRoads, tilesData, facades] = await Promise.all([
+  let [{ buildings, source, abroad }, terrainData, ortho, natureRes, ignRoads, tilesData, facades, popAt, heightGrid] = await Promise.all([
     cached(`buildings-${src}`, getBuildings, key),
     // terrain and imagery are optional: if their service fails, build without them (the log says so)
     $('terrain').checked ? cached('terrain', getElevation, key).catch((e) => { console.warn('[ogw] terrain failed:', e.message); return null; }) : null,
@@ -377,7 +485,11 @@ async function build() {
     wantNature ? cached('nature', () => fetchNature(lat, lon, R, osmTiles), key) : { nature: null, note: '' },
     wantRoads && france ? cached('roads-ign', () => fetchRoadsIGN(lat, lon, R, () => {}), key).catch((e) => { console.warn('[ogw] IGN roads failed:', e.message); return null; }) : null,
     wantRoads || wantRails ? osmTiles().catch((e) => { console.warn('[ogw] vector tiles failed:', e.message); return null; }) : null,
-    loadFacadeLibrary(), // photo facade tiles (null → drawn facades)
+    loadFacadeLibrary(facadeRegion(lat, lon)), // the region's photo facade tiles (null → drawn facades)
+    // population (how many walkers and cars): GHS-POP, read from its cloud GeoTIFF; else estimated
+    wantTraffic ? cached('population', () => fetchPopulationGHS(proj, Math.max(terrainHalfSize(R), AROUND + 100)), key).catch((e) => { console.warn('[ogw] GHS-POP failed:', e.message); return null; }) : null,
+    // building heights where OpenStreetMap has none: GHS-BUILT-H (100 m grid, worldwide), optional too
+    src !== 'ign' || nearBorder ? cached('building-heights', () => fetchBuildingHeightGHS(proj, terrainHalfSize(R)), key).catch((e) => { console.warn('[ogw] GHS-BUILT-H failed:', e.message); return null; }) : null,
   ]);
   const elev = terrainData?.sample;
   let trees = { status: !wantNature ? 'off' : treesFailed.key === key ? 'failed' : 'pending', error: treesFailed.key === key ? treesFailed.error : null };
@@ -387,7 +499,7 @@ async function build() {
     else if (got?.e) { trees = { status: 'failed', error: got.e.message }; treesFailed.key = key; treesFailed.error = got.e.message; }
   }
   if (trees.data && natureRes.nature) natureRes = { ...natureRes, nature: { ...natureRes.nature, trees: trees.data.trees, rows: trees.data.rows } };
-  const srcLabel = source === 'ign' ? 'IGN BD TOPO' : source === 'tiles' ? 'OSM vector tiles' : 'OSM Overpass';
+  const srcLabel = (source === 'ign' ? 'IGN BD TOPO' : source === 'tiles' ? 'OSM vector tiles' : source === 'overture' ? `Overture Maps ${buildings.release || ''} (${Object.entries(buildings.sources || {}).sort((x, y) => y[1] - x[1]).map(([k]) => k).join(', ')})` : 'OSM Overpass') + (abroad ? ' + OSM vector tiles beyond the border' : '');
   logDone(`${buildings.length} footprints (${srcLabel})${elev ? `, terrain (${TERRAIN_LABEL[terrainData.source]})` : $('terrain').checked ? ', no terrain (service not answering)' : ''}${ortho ? `, imagery: ${ortho.label}` : imagery !== 'none' ? ', no imagery (service not answering)' : ''}${natureRes.note ? `, ${natureRes.note}` : ''}`);
 
   log('Building meshes…');
@@ -396,18 +508,23 @@ async function build() {
     h0 = elev(lat, lon);
     ground = (e, n) => { const [la, lo] = proj.toLatLon(e, n); return elev(la, lo) - h0; };
   }
-  const roads = wantRoads ? (ignRoads?.length ? ignRoads : tilesData?.roads || null) : null;
+  // (by a border, IGN's roads and OSM's on the other side)
+  const roadsAbroad = nearBorder && ignRoads?.length && tilesData?.roads ? beyond(ignRoads.map((r) => r.line), tilesData.roads, (r) => r.line, 25) : [];
+  const roads = wantRoads ? (ignRoads?.length ? (roadsAbroad.length ? [...ignRoads, ...roadsAbroad] : ignRoads) : tilesData?.roads || null) : null;
+  const ignRoadsUsed = !!ignRoads?.length && !!roads && roads !== tilesData?.roads;
   const rails = wantRails ? tilesData?.rails || null : null;
   const res = buildModel({ buildings, proj, ground, radius: R, ortho, nature: wantNature ? natureRes.nature : null, roads, rails, facades,
     // a sharp 1 m model deserves a finer ground mesh (~3 m cells); the tiles don't have that detail
     terrainRes: terrainData && terrainData.source !== 'aws' ? Math.min(256, Math.max(128, Math.ceil((2 * terrainHalfSize(R)) / 3))) : Math.min(200, Math.max(128, Math.ceil((2 * terrainHalfSize(R)) / 4))),
-    guessRoofs: $('genRoofs').checked });
+    guessRoofs: $('genRoofs').checked, heightGrid,
+    // the sea at 0 m: the elevation models are above mean sea level (more or less: national datums)
+    seaLevel: h0 == null ? null : -h0 });
   const { group, count, spawn, treeCount, water, roadCount, facts } = res;
   // for the GeoJSON / 3D Tiles exports
   const exportSrc = {
-    proj, h0, exportData: res.exportData, roads, rails, vegetation: wantNature ? natureRes.nature?.vegetation : null,
+    proj, h0, exportData: res.exportData, roads: res.exportData.roads || roads, rails, vegetation: wantNature ? natureRes.nature?.vegetation : null,
     sources: {
-      buildings: srcLabel, roads: roads === ignRoads ? 'IGN BD TOPO' : 'OSM (vector tiles)', rails: 'OSM (vector tiles)',
+      buildings: srcLabel, roads: ignRoadsUsed ? (roadsAbroad.length ? 'IGN BD TOPO + OSM (vector tiles) beyond the border' : 'IGN BD TOPO') : 'OSM (vector tiles)', rails: 'OSM (vector tiles)',
       trees: 'OSM (Overpass)', water: natureRes.sources?.water || null, green: natureRes.sources?.green || null,
     },
   };
@@ -428,12 +545,16 @@ async function build() {
     ground_extent_m: terrainHalfSize(R),
     buildings_source: source,
     attribution: [
-      source === 'ign' ? 'Buildings: © IGN BD TOPO – Licence Ouverte Etalab 2.0' : source === 'tiles' ? `Buildings: ${VECTOR_TILES_ATTRIBUTION}` : 'Buildings: © OpenStreetMap contributors (ODbL)',
+      source === 'ign' ? 'Buildings: © IGN BD TOPO – Licence Ouverte Etalab 2.0' : source === 'tiles' ? `Buildings: ${VECTOR_TILES_ATTRIBUTION}` : source === 'overture' ? `Buildings: ${OVERTURE_ATTRIBUTION}` : 'Buildings: © OpenStreetMap contributors (ODbL)',
       elev && `Terrain: ${TERRAIN_CREDIT[terrainData.source]}`,
+      elev?.filled && `Terrain beyond the border: ${TERRAIN_CREDIT.aws}`,
       ortho?.attribution,
       ...(natureCredit || []),
-      roads && (roads === ignRoads ? 'Roads: © IGN BD TOPO – Licence Ouverte Etalab 2.0' : `Roads: ${VECTOR_TILES_ATTRIBUTION}`),
+      roads && (ignRoadsUsed ? 'Roads: © IGN BD TOPO – Licence Ouverte Etalab 2.0' : `Roads: ${VECTOR_TILES_ATTRIBUTION}`),
+      roadsAbroad.length && `Roads beyond the border: ${VECTOR_TILES_ATTRIBUTION}`,
+      abroad && `Buildings beyond the border: ${VECTOR_TILES_ATTRIBUTION}`,
       rails?.length && `Railways: ${VECTOR_TILES_ATTRIBUTION}`,
+      facts.heights.grid && GHS_BUILT_H.credit,
     ].filter(Boolean),
   };
 
@@ -444,6 +565,8 @@ async function build() {
   }
   const samePlace = state.builtFor === key;
   if (state.model) { scene.remove(state.model); dispose(state.model); }
+  const traffic = trafficFor(res, popAt, proj, R);
+  setTraffic(traffic);
   state.model = group;
   state.exportSrc = exportSrc;
   state.builtFor = key;
@@ -456,8 +579,9 @@ async function build() {
   }
   sun.position.set(R, R * 1.5, R * 0.6);
   state.stats = { count, trees: treeCount, water: water.length, seconds: (performance.now() - t0) / 1000 };
+  if (traffic && $('traffic').checked) logDone(`People and traffic: ${traffic.label} (${traffic.mean == null ? `about ${Math.round(traffic.density).toLocaleString('en')} residents/km²` : `${Math.round(traffic.busiest).toLocaleString('en')} residents/km² in the busiest tenth, ${Math.round(traffic.around).toLocaleString('en')} within 1.5 km`}): ${traffic.counts.people} walkers, ${traffic.counts.cars} cars${traffic.counts.park ? `, ${traffic.counts.park} people in the parks` : ''}.`);
   logDone(`${count} buildings, ${roadCount} road segments, ${treeCount} trees, ${water.length} water bodies in ${state.stats.seconds.toFixed(1)} s. Look around, then go to step 3. Options apply straight away.`);
-  group.userData.provenance = report({ facts, srcLabel, terrainData, ortho, natureRes, ignRoads: roads === ignRoads ? ignRoads : null, roads, count, imagery, trees });
+  group.userData.provenance = report({ facts, srcLabel, terrainData, ortho, natureRes, ignRoads: ignRoadsUsed ? ignRoads : null, roads, count, imagery, trees, traffic: $('traffic').checked ? traffic : null });
   if (trees.status === 'pending' && treesP) { // still waiting for Overpass: add them when they come
     log('Street trees: Overpass is slow, they will be added when it answers (trying 5 servers, twice).', 'ok');
     const again = () => { if (placeKey() !== key || !modelIsCurrent()) return; if (state.busy) setTimeout(again, 500); else run(build); };
@@ -469,37 +593,67 @@ async function build() {
 }
 
 /**
+ * The items of `others` (OpenStreetMap) that lie where `mine` (IGN: lines or rings of [lat, lon])
+ * has nothing within about `gap` metres, i.e. beyond the border IGN stops at: at least 80 % of an
+ * item's points (pointsOf) must be that far from every IGN line.
+ */
+function beyond(mine, others, pointsOf, gap) {
+  if (!mine.length || !others?.length) return [];
+  const kx = 111320 * Math.cos((mine[0][0][0] * Math.PI) / 180), ky = 110574;
+  const cells = new Set(), key = (x, y) => `${Math.floor(x / gap)},${Math.floor(y / gap)}`;
+  for (const line of mine) {
+    for (let i = 0; i < line.length; i++) {
+      const [la0, lo0] = line[i], [la1, lo1] = line[Math.min(line.length - 1, i + 1)];
+      const ax = lo0 * kx, ay = la0 * ky, bx = lo1 * kx, by = la1 * ky, n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (gap / 2)));
+      for (let k = 0; k <= n; k++) cells.add(key(ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n));
+    }
+  }
+  const near = (x, y) => {
+    const cx = Math.floor(x / gap), cy = Math.floor(y / gap);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (cells.has(`${cx + dx},${cy + dy}`)) return true;
+    return false;
+  };
+  return others.filter((o) => {
+    const pts = pointsOf(o);
+    let far = 0;
+    for (const [la, lo] of pts) if (!near(lo * kx, la * ky)) far++;
+    return far >= pts.length * 0.8;
+  });
+}
+
+/**
  * Where everything in the model comes from, shown under the build log and saved in the GLB:
  * measured (instruments: IGN heights, terrain, photos), mapped (drawn by people: OSM, IGN outlines),
  * estimated (computed from something else) or generated (added so the place looks complete).
  */
-function report({ facts, srcLabel, terrainData, ortho, natureRes, ignRoads, roads, count, imagery, trees }) {
+function report({ facts, srcLabel, terrainData, ortho, natureRes, ignRoads, roads, count, imagery, trees, traffic }) {
   const lines = [];
   const add = (badges, html) => lines.push({ badges: badges.filter(Boolean), html });
   const n = (x) => x.toLocaleString('en');
   const list = (...parts) => parts.filter(Boolean).join(', ');
   const h = facts.heights, rf = facts.roofs, t = facts.trees || { mapped: 0, generated: 0 }, rd = facts.roads;
   add(['mapped'], `<b>Building outlines</b>: ${n(count)} from ${srcLabel}.`);
-  add([h.measured && 'measured', h.mapped && 'mapped', h.estimated && 'estimated'],
-    `<b>Heights</b>: ${list(h.measured && `${n(h.measured)} measured (IGN)`, h.mapped && `${n(h.mapped)} from mapped heights or floor counts`, h.estimated && `${n(h.estimated)} estimated (no height in the data)`)}.`);
-  add([rf.measured && 'measured', rf.mapped && 'mapped', rf.guessed && 'generated'],
-    `<b>Roofs</b>: ${list(rf.measured && `${n(rf.measured)} pitched from measured roof heights (shape guessed from the footprint)`, rf.mapped && `${n(rf.mapped)} from mapped roof tags`, rf.guessed && `${n(rf.guessed)} guessed for houses`, rf.flat && `${n(rf.flat)} flat (no roof data)`)}.`);
+  add([(h.measured || h.lidar) && 'measured', h.mapped && 'mapped', h.estimated && 'estimated'],
+    `<b>Heights</b>: ${list(h.lidar && `${n(h.lidar)} measured from the lidar survey`, h.measured && `${n(h.measured)} measured (IGN)`, h.mapped && `${n(h.mapped)} from mapped heights or floor counts`, h.estimated - (h.grid || 0) > 0 && `${n(h.estimated - (h.grid || 0))} estimated (no height in the data)`, h.grid && `${n(h.grid)} estimated from the average building height around them (${GHS_BUILT_H.label}: none in the map)`)}.`);
+  add([(rf.measured || rf.lidar) && 'measured', rf.mapped && 'mapped', rf.guessed && 'generated'],
+    `<b>Roofs</b>: ${list(rf.lidar && `${n(rf.lidar)} measured from the lidar survey (eaves, ridge and shape)`, rf.measured && `${n(rf.measured)} pitched from measured roof heights (shape guessed from the footprint)`, rf.mapped && `${n(rf.mapped)} from mapped roof tags`, rf.guessed && `${n(rf.guessed)} guessed for houses and places of worship`, rf.flat && `${n(rf.flat)} flat (no roof data)`)}.`);
   add(['generated'], `<b>Facades</b>: ${facts.facades === 'photo library' ? 'generic photo tiles' : 'drawn tiles'} picked from each building's type, height and material: not the real facades.`);
   if (natureRes.nature) {
     const src = natureRes.sources || {};
     const street = trees.status === 'ok' ? (t.mapped ? `${n(t.mapped)} street trees at their mapped positions (OSM via ${trees.host})` : 'no street trees mapped in OSM here')
       : trees.status === 'pending' ? 'street trees still on their way from Overpass (added when it answers)'
         : 'no street trees: no Overpass server answered (5 servers, 2 rounds; Build again to retry)';
-    add([t.mapped && 'mapped', t.generated && 'generated', trees.status !== 'ok' && 'missing'],
-      `<b>Trees</b>: ${[street, t.generated && `${n(t.generated)} planted at random in woods and parks (${src.green || 'mapped areas'})`].filter(Boolean).join('; ')}.`);
+    add([t.lidar && 'measured', t.mapped && 'mapped', t.photo && 'estimated', (t.generated || t.photo) && 'generated', trees.status !== 'ok' && 'missing'],
+      `<b>Trees</b>: ${[t.lidar && `${n(t.lidar)} where the lidar survey sees a tree top (height and crown measured)`, street, t.generated && `${n(t.generated)} planted at random in woods and parks (${src.green || 'mapped areas'})`, t.photo && `${n(t.photo)} where the aerial photo shows tree crowns that no map has (spots read from the photo, trees generated)`].filter(Boolean).join('; ')}.`);
     if (facts.water) add(['mapped', 'estimated'], `<b>Water</b>: ${n(facts.water)} water bodies mapped (${src.water || 'open data'}); their level is estimated from the terrain.`);
   }
   if (roads && rd) {
     add(['mapped'], `<b>Roads</b>: ${n(rd.count)} mapped centrelines (${ignRoads ? 'IGN BD TOPO' : 'OSM vector tiles'}).`);
     add([rd.measuredWidths && 'measured', rd.measuredWidths < rd.count && 'estimated'],
-      `<b>Road widths</b>: ${list(rd.measuredWidths && `${n(rd.measuredWidths)} measured (IGN)`, rd.measuredWidths < rd.count && `${n(rd.count - rd.measuredWidths)} from the road class or lane count`)}.`);
+      `<b>Road widths</b>: ${list(rd.measuredWidths && `${n(rd.measuredWidths)} measured (IGN)`, rd.measuredWidths < rd.count && `${n(rd.count - rd.measuredWidths)} from the road class or lane count`)}${rd.fitted ? ` (${n(rd.fitted)} of them narrowed, or their sidewalks dropped, to fit between the buildings)` : ''}.`);
     add(['generated'], `<b>Sidewalks</b> on ${n(rd.sidewalks)} streets and <b>centre lines</b> on wide roads: assumed from the street type, not mapped.`);
   }
+  if (traffic) add(['generated', traffic.estimated && 'estimated'], `<b>People and traffic</b>: ${n(traffic.counts.people)} walkers on sidewalks and paths, ${traffic.counts.park ? `${n(traffic.counts.park)} people in the parks (talking, sitting on the grass, reading, children playing: as many as the ${n(Math.round(traffic.parkNear))} residents/km² living within a ten-minute walk say, more where more live), ` : ''}${n(traffic.counts.cars)} ${traffic.data.scooters ? `vehicles on the roads (about ${Math.round(traffic.data.scooters * 100)} % of them scooters, as in the region)` : 'cars on the roads'}, driving on the ${traffic.data.leftHand ? 'left' : 'right'}, placed at random around the viewer; how many follows the population density (${traffic.estimated ? `about ${n(Math.round(traffic.density))} residents/km², estimated from the building coverage: GHS-POP not answering` : `${GHS_POP.label}: ${n(Math.round(traffic.busiest))} residents/km² in the busiest tenth of the place, ${n(Math.round(traffic.around))} on average within 1.5 km; a city centre gets a crowd, a village a few people`}). Not in the downloads.`);
   if (facts.rails) add(['mapped'], `<b>Railways</b>: ${n(facts.rails)} mapped tracks (OSM vector tiles); ballast and rails drawn on them.`);
   if (terrainData) add(['measured'], `<b>Terrain</b>: ${TERRAIN_LABEL[terrainData.source]}.`);
   if (ortho) add(['measured'], `<b>Aerial imagery</b>: ${ortho.label}${(ortho.sourceRes ?? 0) > 1.2 ? ' (too coarse for roofs: they get material textures)' : ''}.`);
@@ -511,13 +665,13 @@ function report({ facts, srcLabel, terrainData, ortho, natureRes, ignRoads, road
 /** GLB of the place. forWorld: without the water mesh (the world draws animated water itself). */
 async function exportGlb(forWorld = false) {
   // GLTFExporter skips invisible objects (onlyVisible): hidden layers stay out of the file too
-  const water = forWorld ? state.model.getObjectByName('water') : null;
-  const wasVisible = water?.visible;
-  if (water) water.visible = false;
+  const hide = forWorld ? ['water'].map((n) => state.model.getObjectByName(n)).filter(Boolean) : [];
+  const wasVisible = hide.map((o) => o.visible);
+  hide.forEach((o) => { o.visible = false; });
   try {
     return await new GLTFExporter().parseAsync(state.model, { binary: true });
   } finally {
-    if (water) water.visible = wasVisible;
+    hide.forEach((o, i) => { o.visible = wasVisible[i]; });
   }
 }
 
@@ -539,9 +693,11 @@ async function walk() {
     spawn: ud.spawn,
     minY,
     water: $('nature').checked ? ud.water : [], // the world draws its animated water from these
+    // walk paths, car lanes and counts: the world animates walkers and cars (not in the GLB)
+    traffic: $('traffic').checked && $('roads').checked && state.traffic ? { ...state.traffic.data, ...state.traffic.counts } : null,
 
     start: startMode(),
-    attribution: ud.attribution,
+    attribution: [...ud.attribution, ...($('traffic').checked && state.traffic && !state.traffic.estimated ? [GHS_POP.credit] : [])],
   });
   setWorld({ origin: ud.origin, radius: ud.radius_m });
   openWorld();
@@ -674,6 +830,14 @@ for (const id of ['terrain', 'imagery', 'buildingsSrc', 'genRoofs']) { // these 
 for (const id of ['genFacades', 'genTrees', 'genSidewalks', 'genMarkings']) { // these only show / swap
   $(id).addEventListener('change', () => applyLayers());
 }
+// people and traffic: show / hide (built with the roads; the population is fetched once ticked)
+$('traffic').addEventListener('change', () => {
+  if (!modelIsCurrent()) return;
+  // ticked after a build without it: rebuild (quick, from the data already downloaded) to fetch the population
+  if (!$('traffic').checked || (state.traffic && isCached('population'))) { showTraffic(); log(`${$('traffic').checked ? 'Showing' : 'Hiding'} people and traffic.`, 'ok'); return; }
+  run(build);
+});
+$('roads').addEventListener('change', showTraffic);
 
 // "Build the 3D map ›": open step 2 and build straight away (its options can be changed afterwards)
 $('next1').addEventListener('click', () => { goStep(2); if (!state.busy && !modelIsCurrent()) $('build').click(); });

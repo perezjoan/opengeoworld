@@ -8,6 +8,8 @@
 // the mesher builds no wall there.
 
 import { vectorTiles } from './basemap.js';
+import { ROAD_TRAFFIC, ROAD_SPEED } from './data.js';
+import { leftHand } from './geo.js';
 
 const Z = 14; // the schema's most detailed zoom: every building and road
 let tileUrl = null;
@@ -177,11 +179,9 @@ function clipLine(line, E) {
 const lon2x = (lon) => ((lon + 180) / 360) * 2 ** Z;
 const lat2y = (lat) => ((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** Z;
 
-// Countries driving on the left (rough boxes): one-way halves of a dual carriageway get their
-// sidewalk on the outer side, which is the traffic's left there.
-const LEFT_HAND = [[49.8, -10.7, 60.9, 1.8], [24, 122.9, 45.6, 146], [-44, 112, -10, 154], [-47.5, 166, -34, 179], [6, 68, 36, 92],
-  [-35, 16, -22, 33], [-11, 95, 6, 141], [1, 99.5, 7.5, 119.5], [5.5, 97.3, 20.5, 105.7], [-21, 55, -19.9, 63.6]];
-const leftHand = (lat, lon) => LEFT_HAND.some(([a, b, c, d]) => lat >= a && lat <= c && lon >= b && lon <= d);
+// Countries driving on the left (geo.js): one-way halves of a dual carriageway get their sidewalk
+// on the outer side, which is the traffic's left there.
+export { leftHand };
 
 const ROAD_WIDTH = { motorway: 14, trunk: 12, primary: 10, secondary: 8, tertiary: 7, minor: 6, service: 4, busway: 6, track: 3, path: 1.8, raceway: 0 };
 
@@ -229,11 +229,16 @@ export async function fetchOSMVectorTiles(lat, lon, radius, log = () => {}) {
       if (p.seam) q.seam = true;
       return q;
     };
-    // churches, castles, monuments (points): the building around one is heritage (the tiles carry no building type)
+    // churches, temples, castles, monuments (points): the building around one is heritage (the tiles
+    // carry no building type). A place of worship says its religion (subclass); a monument or ruin
+    // named a stupa / chedi / pagoda is one (facades.js gives it a spire).
     for (const f of layers.poi?.features || []) {
-      const c = f.props.class || '';
+      const c = f.props.class || '', sub = String(f.props.subclass || '');
       if (f.type !== 1 || !/^(place_of_worship|castle|monument)$/.test(c)) continue;
-      for (const g of f.geom) for (const pt of g) heritage.push([...toLL(layers.poi.extent)(pt), c === 'place_of_worship' ? 'church' : c]);
+      const name = `${f.props.name_en || ''} ${f.props.name || ''}`;
+      const kind = c === 'place_of_worship' ? (/christian/.test(sub) ? 'church' : /muslim|islam/.test(sub) ? 'mosque' : /buddhis|hindu|shinto|jain|sikh|taoist|confucian/.test(sub) ? 'temple' : 'worship')
+        : /stupa|chedi|pagoda|dagoba|chorten|zedi|เจดีย์/i.test(name) ? 'stupa' : c;
+      for (const g of f.geom) for (const pt of g) heritage.push([...toLL(layers.poi.extent)(pt), kind]);
     }
     const polys = (layer, each) => {
       const L = layers[layer];
@@ -255,15 +260,29 @@ export async function fetchOSMVectorTiles(lat, lon, radius, log = () => {}) {
       if (h - min < 0.5) return;
       // the schema fills in 5 m when OSM has no height or levels: that one is an estimate
       out.buildings.push({ outer, holes, height: h - min, minHeight: min, floors: 0, roofShape: 'flat', roofRise: 0, heightIsTotal: true,
-        heightSource: h === 5 && !min ? 'estimated' : 'mapped',
+        heightSource: h === 5 && !min ? 'estimated' : 'mapped', heightDefault: h === 5 && !min, // (an OSM height of exactly 5 m looks the same)
         tags: { building: 'yes', ...(pr.colour ? { 'building:colour': pr.colour } : {}) } });
     });
-    polys('water', (pr, outer, holes) => { if (pr.class !== 'swimming_pool') out.water.push({ outer, holes, kind: 'water' }); });
+    // kind 'sea': the schema's ocean class (the sea inside the coastline): mesh.js puts it at sea level.
+    // The same polygon can come twice in a tile (Sydney Harbour): kept once.
+    const seen = new Map();
+    polys('water', (pr, outer, holes) => {
+      if (pr.class === 'swimming_pool') return;
+      let x0 = Infinity, y0 = Infinity;
+      for (const [la, lo] of outer) { if (la < y0) y0 = la; if (lo < x0) x0 = lo; }
+      const key = `${outer.length}:${y0.toFixed(7)},${x0.toFixed(7)}`; // whatever vertex the ring starts at
+      const kind = pr.class === 'ocean' ? 'sea' : 'water';
+      if (seen.has(key)) { if (kind === 'sea') seen.get(key).kind = 'sea'; return; }
+      const w = { outer, holes, kind };
+      seen.set(key, w);
+      out.water.push(w);
+    });
     polys('landcover', (pr, outer, holes) => {
       const kind = pr.class === 'wood' ? 'wood' : pr.class === 'grass' ? 'grass' : pr.subclass === 'scrub' ? 'scrub' : null;
-      if (kind) out.vegetation.push({ outer, holes, kind });
+      if (kind) out.vegetation.push({ outer, holes, kind, sub: pr.subclass || '' }); // sub: park, garden, meadow…
     });
-    polys('park', (pr, outer, holes) => out.vegetation.push({ outer, holes, kind: 'park' }));
+    // the park layer is protected areas: natural ones only (a world-heritage or historic zone over a city centre is no park)
+    polys('park', (pr, outer, holes) => { if (!pr.class || /national_park|nature|protected_area|wildlife|forest/.test(pr.class)) out.vegetation.push({ outer, holes, kind: 'park', sub: pr.class || '' }); });
     const T = layers.transportation;
     if (T) {
       const ll = toLL(T.extent);
@@ -294,14 +313,33 @@ export async function fetchOSMVectorTiles(lat, lon, radius, log = () => {}) {
         const sides = !street ? { left: false, right: false } : oneway ? outer : { left: true, right: true };
         for (const g of f.geom) for (const piece of clipLine(g, T.extent)) {
           out.roads.push({ line: piece.map(ll), width, lanes: width >= 8 ? 2 : 1, kind, sides,
+            traffic: kind === 'road' ? ROAD_TRAFFIC[cls] ?? 0.3 : 0, oneway: pr.oneway === 1 ? 1 : pr.oneway === -1 ? -1 : 0, speed: ROAD_SPEED[cls] ?? 8,
             bridge: pr.brunnel === 'bridge', tunnel: pr.brunnel === 'tunnel' });
         }
       }
     }
   }
+  markHeritage(out.buildings, heritage, outlines);
+  out.heritage = heritage; // (for buildings from another source: markHeritage)
+  return out;
+}
+
+/**
+ * Buildings containing a place of worship, castle or monument point ([lat, lon, kind]) take its kind
+ * as their building type, and so do the parts touching them (towers, apses) within ~55 m, if clearly
+ * smaller than the building that holds the point (one step only: in attached old towns a longer
+ * chain walked through whole blocks; not from castles, whose walls touch the town); the parts are
+ * tagged heritage:part, see mesh.js; outlines:
+ * buildings drawn as parts, whose parts all take it. Only buildings with no type of their own
+ * ('yes') change.
+ */
+export function markHeritage(buildings, heritage, outlines = []) {
+  if (!heritage?.length) return;
   const has = (ring) => heritage.find(([la, lo]) => inRing(la, lo, ring));
   const marked = outlines.map((o) => [o, has(o)]).filter(([, h]) => h); // a church drawn as parts: all its parts
-  for (const b of out.buildings) {
+  const all = buildings;
+  buildings = buildings.filter((b) => !b.tags.building || b.tags.building === 'yes');
+  for (const b of buildings) {
     let la = 0, lo = 0;
     for (const p of b.outer) { la += p[0]; lo += p[1]; }
     la /= b.outer.length; lo /= b.outer.length;
@@ -312,20 +350,17 @@ export async function fetchOSMVectorTiles(lat, lon, radius, log = () => {}) {
   // parts of the same church that don't contain its point (towers, apses): touching a marked part and
   // within ~55 m of the point
   const box = (r) => { let s = 90, w = 180, n = -90, e = -180; for (const [la, lo] of r) { s = Math.min(s, la); n = Math.max(n, la); w = Math.min(w, lo); e = Math.max(e, lo); } return [s - 2e-5, w - 2e-5, n + 2e-5, e + 2e-5]; };
-  const near = out.buildings.filter((b) => heritage.some(([la, lo]) => Math.abs(b.c[0] - la) < 5e-4 && Math.abs(b.c[1] - lo) < 7e-4));
-  for (let pass = 0; pass < 6; pass++) {
-    let grew = false;
-    const seeds = near.filter((b) => b.heritagePoint);
-    for (const b of near) {
-      if (b.heritagePoint) continue;
-      const A = b.bx ??= box(b.outer);
-      const hit = seeds.find((m) => { const B = m.bx ??= box(m.outer); return A[0] <= B[2] && B[0] <= A[2] && A[1] <= B[3] && B[1] <= A[3]; });
-      if (hit) { b.heritagePoint = hit.heritagePoint; b.tags.building = hit.tags.building; grew = true; }
-    }
-    if (!grew) break;
+  const near = buildings.filter((b) => heritage.some(([la, lo]) => Math.abs(b.c[0] - la) < 5e-4 && Math.abs(b.c[1] - lo) < 7e-4));
+  // (a stupa is one building; a castle's walls touch the houses of the town)
+  const seeds = near.filter((b) => b.heritagePoint && !/stupa|castle|fort/.test(b.heritagePoint[2]));
+  const size = (x) => (x.area ??= Math.abs(ringArea(x.outer)));
+  for (const b of near) {
+    if (b.heritagePoint) continue;
+    const A = b.bx ??= box(b.outer);
+    const hit = seeds.find((m) => { const B = m.bx ??= box(m.outer); return A[0] <= B[2] && B[0] <= A[2] && A[1] <= B[3] && B[1] <= A[3] && size(b) <= size(m) * 0.6; });
+    if (hit) { b.heritagePoint = hit.heritagePoint; b.tags.building = hit.tags.building; b.tags['heritage:part'] = 'yes'; }
   }
-  for (const b of out.buildings) { delete b.c; delete b.bx; delete b.heritagePoint; }
-  return out;
+  for (const b of all) { delete b.c; delete b.bx; delete b.heritagePoint; delete b.area; }
 }
 
 function inRing(lat, lon, ring) {
@@ -336,5 +371,7 @@ function inRing(lat, lon, ring) {
   }
   return c;
 }
+
+export { decodeTile, polygons, clipRing, ringArea };
 
 export let VECTOR_TILES_ATTRIBUTION = 'OpenStreetMap data from OpenFreeMap vector tiles (OpenMapTiles schema) – © OpenStreetMap contributors (ODbL)';

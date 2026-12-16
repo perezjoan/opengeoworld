@@ -260,3 +260,4 @@ button.primary:hover:not(:disabled), .button.primary:hover { background: var(--a
 
 /* step 3: GLB · GeoJSON · 3D Tiles in one row */
 .downloads > button { white-space: nowrap; padding: 8px 6px; min-width: 0; }
+

@@ -105,7 +105,7 @@ function proxyWorldUpgrade(req, socket, head) {
 const json = (res, code, obj) => res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(obj));
 const types = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml',
-  '.json': 'application/json', '.woff': 'font/woff', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
+  '.json': 'application/json', '.woff': 'font/woff', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.wasm': 'application/wasm',
 };
 const STATIC = /^(index\.html|src[\\/][\w.-]+\.(js|css)|assets[\\/](facades|fonts|brand|geoid)[\\/][\w.-]+\.(jpg|png|svg|json|woff2?|txt|i16))$/;
 

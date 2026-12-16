@@ -34,10 +34,11 @@ export function createWater(polygons: WaterPolygon[], engineAssetsBase: string):
 
   // Opaque (the riverbed under it is a stretched aerial photo, better unseen) and one soft
   // reflection layer: a strong clearcoat on a glossy base mirrored the pale sky twice and the
-  // water looked white at street level.
+  // water looked white at street level. The environment is the sky (see look.ts), a calm
+  // gradient, so the reflection can be at full strength over a dark teal body.
   const material = new MeshPhysicalMaterial({
-    color: 0x1f3d42,
-    roughness: 0.22,
+    color: 0x36595a,
+    roughness: 0.3,
     metalness: 0,
     normalMap: n1,
     normalScale: new Vector2(0.55, 0.55),
@@ -45,7 +46,7 @@ export function createWater(polygons: WaterPolygon[], engineAssetsBase: string):
     clearcoatRoughness: 0.15,
     clearcoatNormalMap: n2,
     clearcoatNormalScale: new Vector2(0.35, 0.35),
-    envMapIntensity: 0.45,
+    envMapIntensity: 1,
   });
 
   for (const p of polygons) {

@@ -46,7 +46,8 @@ export function placeToGeoJSON(src) {
       total_height_m: r2(b.minHeight + b.height + b.roofRise),
       ground_alt_m: alt(b.ground), top_alt_m: alt(b.ground + b.minHeight + b.height + b.roofRise),
       floors: b.floors, usage: b.usage, house: b.house, heritage: b.heritage,
-      height_from: b.heightSource, roof_from: b.roofSource === 'flat' ? 'flat (no roof data)' : b.roofSource,
+      height_from: b.heightSource === 'lidar' ? 'measured (lidar)' : b.heightFrom ? `${b.heightSource} (${b.heightFrom})` : b.heightSource,
+      roof_from: b.roofSource === 'lidar' ? 'measured (lidar)' : b.roofSource === 'flat' ? 'flat (no roof data)' : b.roofSource,
       outline_from: 'mapped', source: sources.buildings,
       facade_style: b.style, facade_from: 'generated',
     });
@@ -55,7 +56,7 @@ export function placeToGeoJSON(src) {
     if (r.line.length < 2) continue;
     const sides = r.sides?.left && r.sides?.right ? 'both' : r.sides?.left ? 'left' : r.sides?.right ? 'right' : 'none';
     add({ type: 'LineString', coordinates: r.line.map(lonLat) }, {
-      layer: 'road', kind: r.kind, width_m: r.width, width_from: r.measuredWidth ? 'measured' : 'estimated',
+      layer: 'road', kind: r.kind, width_m: Math.round(r.width * 10) / 10, width_from: r.measuredWidth ? 'measured' : r.fitted ? 'estimated (fitted between the buildings)' : 'estimated',
       lanes: r.lanes || null, bridge: !!r.bridge, tunnel: !!r.tunnel,
       sidewalks: show('sidewalks') ? sides : 'none', sidewalks_from: 'generated', source: sources.roads,
     });
@@ -68,7 +69,8 @@ export function placeToGeoJSON(src) {
     if (!show(t.generated ? 'trees-generated' : 'trees')) continue;
     add({ type: 'Point', coordinates: lonLat(toLL([t.x, t.y])) }, {
       layer: 'tree', height_m: r2(t.h), kind: t.kind,
-      position_from: t.generated ? 'generated' : 'mapped', source: t.generated ? 'planted at random in woods and parks' : sources.trees,
+      position_from: t.lidar ? 'measured (lidar)' : t.photo ? 'estimated (tree crown in the aerial photo)' : t.generated ? 'generated' : 'mapped',
+      source: t.lidar ? sources.lidar || 'lidar' : t.photo ? 'planted where the aerial photo shows a tree crown' : t.generated ? 'planted at random in woods and parks' : sources.trees,
     });
   }
   if (show('water')) for (const w of exportData.water) {

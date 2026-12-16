@@ -1,5 +1,5 @@
 // Data fetching: OSM buildings (Overpass) and elevation (AWS Terrain Tiles, Terrarium encoding).
-import { inFrance } from './geo.js';
+import { inFrance, inSpain } from './geo.js';
 // Everything is converted to a local metric frame centred on the picked point:
 // east (m), north (m). Good enough for areas of a few km.
 
@@ -39,6 +39,8 @@ export async function fetchBuildings(lat, lon, radius, log) {
 (
   way["building"](around:${radius},${lat},${lon});
   relation["building"]["type"="multipolygon"](around:${radius},${lat},${lon});
+  way["barrier"="city_wall"](around:${radius},${lat},${lon});
+  way["historic"="city_walls"](around:${radius},${lat},${lon});
 );
 out geom;`;
   return parseBuildings(await overpass(q, log));
@@ -214,6 +216,12 @@ export async function fetchRoadsIGN(lat, lon, radius, log) {
       // with the traffic ("Sens direct") or against it ("Sens inverse"). Elsewhere: both sides.
       const sens = (p.sens_de_circulation || '').toLowerCase();
       const dual = /2 chauss/.test(nature) && /sens (direct|inverse)/.test(sens);
+      // cars (people and traffic in the world): how busy the road is (0 = none), direction, speed
+      const access = (p.acces_vehicule_leger || '').toLowerCase();
+      const traffic = path || track || /impossible/.test(access) ? 0
+        : /restreint/.test(access) ? 0.15 : ({ 1: 1, 2: 1, 3: 0.8, 4: 0.55, 5: 0.3 })[p.importance] ?? 0.1;
+      const oneway = /sens direct/.test(sens) ? 1 : /sens inverse/.test(sens) ? -1 : 0;
+      const speed = Math.min(110, Math.max(15, p.vitesse_moyenne_vl || 30)) / 3.6;
       const sides = !urbanStreet ? { left: false, right: false }
         : dual ? (/inverse/.test(sens) ? { left: true, right: false } : { left: false, right: true })
         : { left: true, right: true };
@@ -221,7 +229,7 @@ export async function fetchRoadsIGN(lat, lon, radius, log) {
         out.push({
           line: c.map(([x, y]) => [y, x]), width: Math.max(1.2, width), lanes, kind: /piste cyclable/.test(nature) ? 'footway' : path || track ? 'path' : 'road',
           measuredWidth: p.largeur_de_chaussee > 0,
-          sides,
+          sides, traffic, oneway, speed,
           bridge: String(p.position_par_rapport_au_sol) === '1', tunnel: String(p.position_par_rapport_au_sol).startsWith('-'),
         });
       }
@@ -232,6 +240,9 @@ export async function fetchRoadsIGN(lat, lon, radius, log) {
 }
 
 const OSM_ROAD_WIDTH = { motorway: 14, trunk: 12, primary: 10, secondary: 8, tertiary: 7, unclassified: 5.5, residential: 6, living_street: 5, service: 4, pedestrian: 6, track: 3, footway: 2, path: 1.6, cycleway: 2, steps: 0 };
+// cars: how busy each road class is (0-1) and a plausible speed (m/s); shared with vectortiles.js
+export const ROAD_TRAFFIC = { motorway: 1, trunk: 1, primary: 1, secondary: 0.85, tertiary: 0.7, unclassified: 0.35, residential: 0.4, minor: 0.4, living_street: 0.15, service: 0.12, track: 0 };
+export const ROAD_SPEED = { motorway: 30, trunk: 22, primary: 13, secondary: 12, tertiary: 11, unclassified: 10, residential: 8, minor: 8, living_street: 4, service: 5 };
 function osmRoad(el) {
   const t = el.tags || {};
   const hw = (t.highway || '').replace(/_link$/, '');
@@ -241,9 +252,12 @@ function osmRoad(el) {
   const path = /footway|path|cycleway|track|pedestrian/.test(hw);
   const sw = (t.sidewalk || t['sidewalk:both'] || '').toLowerCase();
   const defaultSides = /primary|secondary|tertiary|residential|living_street|unclassified/.test(hw) && !sw;
+  const ow = (t.oneway || '').toLowerCase();
+  const oneway = ow === '-1' ? -1 : /^(yes|1|true)$/.test(ow) || t.junction === 'roundabout' || hw === 'motorway' ? 1 : 0;
   return {
     line: el.geometry.map((p) => [p.lat, p.lon]), width, lanes: lanes || (width >= 6 ? 2 : 1), kind: path ? 'path' : 'road',
     sides: { left: sw === 'both' || sw === 'left' || defaultSides, right: sw === 'both' || sw === 'right' || defaultSides },
+    traffic: path ? 0 : ROAD_TRAFFIC[hw] ?? 0.3, oneway, speed: ROAD_SPEED[hw] ?? 8,
     bridge: t.bridge && t.bridge !== 'no', tunnel: t.tunnel && t.tunnel !== 'no',
   };
 }
@@ -252,13 +266,22 @@ function osmRoad(el) {
  * OpenStreetMap (Overpass): individual trees, tree rows, parks/woods/grass, water areas and,
  * when `withRoads` (outside France, where IGN roads aren't available), the street network.
  */
+/** A mapped tree's crown from its tags: palms by genus / species / taxon, conifers by leaf type (else undefined). */
+const PALMS = /palm|arecaceae|cocos|roystonea|phoenix|washingtonia|elaeis|areca|livistona|sabal|trachycarpus|syagrus|butia|caryota|dypsis|chamaerops|wodyetia|bismarckia/;
+export function treeKind(t = {}) {
+  const names = `${t.genus || ''} ${t.species || ''} ${t.taxon || ''} ${t['species:en'] || ''} ${t['taxon:en'] || ''} ${t['genus:en'] || ''}`.toLowerCase();
+  if (PALMS.test(names)) return 'palm';
+  if (t.leaf_type === 'needleleaved') return 'conifer';
+  return undefined;
+}
+
 /** Street trees from OpenStreetMap (single trees and tree rows): a small query, so busy servers answer. */
 export async function fetchTreesOSM(lat, lon, radius, log = () => {}, timeoutMs = 20000) {
   const a = `(around:${Math.round(radius * 1.1)},${lat},${lon})`;
   const els = await overpass(`[out:json][timeout:30];(node["natural"="tree"]${a};way["natural"="tree_row"]${a};);out geom;`, log, timeoutMs);
   const trees = [], rows = [];
   for (const el of els) {
-    if (el.type === 'node') trees.push([el.lat, el.lon, parseFloat(el.tags?.height) || 0]);
+    if (el.type === 'node') trees.push([el.lat, el.lon, parseFloat(el.tags?.height) || 0, treeKind(el.tags)]);
     else if (el.geometry) rows.push(el.geometry.map((p) => [p.lat, p.lon]));
   }
   return { trees, rows, host: els.host };
@@ -284,7 +307,7 @@ out geom;`;
   const trees = [], rows = [], water = [], vegetation = [], roads = [];
   for (const el of elements) {
     const t = el.tags || {};
-    if (el.type === 'node') { trees.push([el.lat, el.lon, parseFloat(t.height) || 0]); continue; }
+    if (el.type === 'node') { trees.push([el.lat, el.lon, parseFloat(t.height) || 0, treeKind(t)]); continue; }
     if (t.highway) { const r = osmRoad(el); if (r) roads.push(r); continue; }
     const kind = t.natural === 'water' || t.waterway === 'riverbank' ? 'water'
       : t.natural === 'tree_row' ? 'row'
@@ -339,9 +362,10 @@ function parseBuildings(elements) {
   const out = [];
   for (const el of elements) {
     const tags = el.tags || {};
+    if (!tags.building && el.type === 'way' && el.geometry) { out.push(...cityWall(el)); continue; }
     if (el.type === 'way' && el.geometry) {
       const ring = el.geometry.map((p) => [p.lat, p.lon]);
-      if (isClosed(ring)) out.push({ outer: ring, holes: [], height: heightOf(tags), heightSource: heightSourceOf(tags), floors: parseFloat(tags["building:levels"]) || 0, ...osmRoof(tags), tags });
+      if (isClosed(ring)) out.push({ outer: ring, holes: [], height: heightOf(tags), heightSource: heightSourceOf(tags), heightDefault: heightSourceOf(tags) === 'estimated', floors: parseFloat(tags["building:levels"]) || 0, ...osmRoof(tags), tags });
     } else if (el.type === 'relation' && el.members) {
       // Prototype: only members that are closed rings on their own (no ring stitching).
       const outers = [], inners = [];
@@ -352,11 +376,40 @@ function parseBuildings(elements) {
         (m.role === 'inner' ? inners : outers).push(ring);
       }
       // Attach all inners to the first outer (crude but fine for a prototype).
-      outers.forEach((o, i) => out.push({ outer: o, holes: i === 0 ? inners : [], height: heightOf(tags), heightSource: heightSourceOf(tags), floors: parseFloat(tags["building:levels"]) || 0, ...osmRoof(tags), tags }));
+      outers.forEach((o, i) => out.push({ outer: o, holes: i === 0 ? inners : [], height: heightOf(tags), heightSource: heightSourceOf(tags), heightDefault: heightSourceOf(tags) === 'estimated', floors: parseFloat(tags["building:levels"]) || 0, ...osmRoof(tags), tags }));
     }
   }
   return out;
 }
+
+/**
+ * A city wall (barrier=city_wall, historic=city_walls) as a building tagged 'city_wall': an area
+ * (closed and area=yes: bastions, gates) as it is drawn, a line as a band `width` metres wide (3 m
+ * when not mapped), both 6 m high unless mapped. Returns [] or [building].
+ */
+function cityWall(el) {
+  const t = el.tags || {}, line = el.geometry.map((p) => [p.lat, p.lon]);
+  if (line.length < 2) return [];
+  const h = parseFloat(t.height);
+  const base = { holes: [], height: h > 0 ? h : 6, heightSource: h > 0 ? 'mapped' : 'estimated', floors: 0, roofShape: 'flat', roofRise: 0,
+    tags: { ...t, building: 'city_wall', 'building:material': t.material || t['wall:material'] || '' } };
+  if (isClosed(line) && t.area === 'yes') return [{ ...base, outer: line }];
+  // offset the line by half the width on each side (mitred, in a local metric frame)
+  const half = (parseFloat(t.width) > 0 ? parseFloat(t.width) : 3) / 2;
+  const kx = M_PER_DEG_LON_EQ * Math.cos((line[0][0] * Math.PI) / 180), ky = M_PER_DEG_LAT;
+  const P = line.map(([la, lo]) => [lo * kx, la * ky]);
+  const side = (s) => P.map((p, i) => {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
+    const n0 = i > 0 ? norm(p[0] - a[0], p[1] - a[1]) : null, n1 = i < P.length - 1 ? norm(b[0] - p[0], b[1] - p[1]) : null;
+    let nx = (n0 ? -n0[1] : 0) + (n1 ? -n1[1] : 0), ny = (n0 ? n0[0] : 0) + (n1 ? n1[0] : 0);
+    const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+    const d = n0 && n1 ? half / Math.max(0.5, nx * -n1[1] + ny * n1[0]) : half; // mitre, capped
+    return [(p[1] + s * ny * d) / ky, (p[0] + s * nx * d) / kx];
+  });
+  const left = side(1), right = side(-1).reverse();
+  return [{ ...base, outer: [...left, ...right, left[0]] }];
+}
+const norm = (x, y) => { const l = Math.hypot(x, y); return l > 1e-9 ? [x / l, y / l] : null; };
 
 function isClosed(r) {
   if (r.length < 4) return false;
@@ -450,7 +503,8 @@ function gridSampler(h, W, H, lonW, lonE, latS, latN) {
 // United States (incl. Alaska, Hawaii, Puerto Rico): rough boxes for USGS 3DEP (it answers no-data outside)
 const US_BOXES = [[24.4, -125, 49.5, -66.8], [51, -180, 71.5, -129], [18.8, -160.4, 22.4, -154.7], [17.8, -67.4, 18.6, -65.2]];
 export const inUS = (lat, lon) => US_BOXES.some(([a, b, c, d]) => lat >= a && lat <= c && lon >= b && lon <= d);
-export const inJapan = (lat, lon) => lat >= 24 && lat <= 45.6 && lon >= 122.9 && lon <= 146;
+export const inJapan = (lat, lon) => lat >= 24 && lat <= 45.6 && lon >= 122.9 && lon <= 146
+  && !(lat >= 33 && lat <= 43 && lon <= 129.6) && !(lat >= 35.5 && lat <= 43 && lon <= 131); // not Korea
 
 /**
  * United States: USGS 3DEP, the best model available at each spot (1 m lidar in most of the
@@ -469,14 +523,64 @@ export async function fetchElevationUSGS(proj, radius, log) {
   const r = await fetch(url, { signal: AbortSignal.timeout(45000) });
   if (!r.ok || !/tiff/.test(r.headers.get('content-type') || '')) throw new Error(`USGS 3DEP: HTTP ${r.status}`);
   const { W: w, H: hgt, data } = readFloatTiff(await r.arrayBuffer());
-  let bad = 0;
-  for (let i = 0; i < data.length; i++) if (!(data[i] > -500 && data[i] < 9000)) { data[i] = NaN; bad++; }
-  if (bad > data.length * 0.3) throw new Error('USGS 3DEP: outside coverage');
-  if (bad) fillHoles(data, 0);
-  return gridSampler(data, w, hgt, lonW, lonE, latS, latN);
+  for (let i = 0; i < data.length; i++) if (!(data[i] > -500 && data[i] < 9000)) data[i] = NaN;
+  const filled = await fillNoData(data, w, hgt, lonW, lonE, latS, latN, proj, half, 'USGS 3DEP');
+  return Object.assign(gridSampler(data, w, hgt, lonW, lonE, latS, latN), { filled });
 }
 
 const fillHoles = (h, value) => { for (let i = 0; i < h.length; i++) if (Number.isNaN(h[i])) h[i] = value; };
+
+/**
+ * National models stop at the coast and at the border: their no-data (NaN in h, a W×H grid over
+ * [lonW, lonE] × [latS, latN], `half` metres each side of the centre) is the sea or a neighbouring
+ * country. The worldwide tiles tell which: no-data where they are at sea level or below is the sea,
+ * and so is no-data within 60 m of it (the coarse model blurs a cliff foot out over the water); it
+ * is set to 0. Any other no-data is land outside the national coverage, filled from the tiles.
+ * Throws when that land is more than 30 % of the area (the place is mostly abroad: the worldwide
+ * tiles alone are more even). Returns true when some land was filled from the tiles.
+ */
+async function fillNoData(h, W, H, lonW, lonE, latS, latN, proj, half, name) {
+  let missing = 0;
+  for (let k = 0; k < h.length; k++) if (Number.isNaN(h[k])) missing++;
+  if (!missing) return false;
+  // the tiles cover radius × 1.2 around the centre: ask for a little more than the grid
+  const coarse = await fetchElevation(proj, (half * 1.05) / 1.2, () => {}).catch(() => null);
+  if (!coarse) { // no tiles: no-data is taken for the sea, unless it is most of the area
+    if (missing > h.length * 0.3) throw new Error(`${name}: outside coverage`);
+    fillHoles(h, 0);
+    return false;
+  }
+  const SEA = 1, LAND = 2, cls = new Uint8Array(h.length), hc = new Float32Array(h.length);
+  for (let j = 0; j < H; j++) {
+    const lat = latN - ((j + 0.5) / H) * (latN - latS);
+    for (let i = 0; i < W; i++) {
+      const k = j * W + i;
+      if (!Number.isNaN(h[k])) continue;
+      hc[k] = coarse(lat, lonW + ((i + 0.5) / W) * (lonE - lonW));
+      cls[k] = hc[k] <= 2 ? SEA : LAND;
+    }
+  }
+  // distance to the sea in pixels (two-pass chamfer), for the blurred cliff feet
+  const dist = new Float32Array(h.length).fill(1e9);
+  for (let k = 0; k < h.length; k++) if (cls[k] === SEA) dist[k] = 0;
+  const relax = (k, kk, d) => { if (dist[kk] + d < dist[k]) dist[k] = dist[kk] + d; };
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const k = j * W + i;
+    if (i > 0) relax(k, k - 1, 1);
+    if (j > 0) { relax(k, k - W, 1); if (i > 0) relax(k, k - W - 1, 1.414); if (i < W - 1) relax(k, k - W + 1, 1.414); }
+  }
+  for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) {
+    const k = j * W + i;
+    if (i < W - 1) relax(k, k + 1, 1);
+    if (j < H - 1) { relax(k, k + W, 1); if (i < W - 1) relax(k, k + W + 1, 1.414); if (i > 0) relax(k, k + W - 1, 1.414); }
+  }
+  const band = 60 / ((2 * half) / W);
+  let land = 0;
+  for (let k = 0; k < h.length; k++) if (cls[k] === LAND && dist[k] > band) land++;
+  if (land > h.length * 0.3) throw new Error(`${name}: outside coverage`);
+  for (let k = 0; k < h.length; k++) if (cls[k]) h[k] = cls[k] === LAND && dist[k] > band ? hc[k] : 0;
+  return land > 0;
+}
 
 /** Japan: GSI DEM 5 m (DEM5A, PNG tiles at zoom 15), the 10 m DEM where the 5 m one has gaps. */
 export async function fetchElevationGSI(proj, radius, log) {
@@ -574,7 +678,8 @@ export const IMAGERY = {
     attribution: 'Imagery: basemap.at – CC BY 4.0',
   },
   pnoa: {
-    label: 'PNOA (Spain, 25 cm)', box: [27.5, -18.5, 43.9, 4.4], maxZoom: 19,
+    // covers Spain only: Portugal and North Africa, inside any box around Spain, come back plain beige
+    label: 'PNOA (Spain, 25 cm)', covers: inSpain, maxZoom: 19,
     url: (z, x, y) => `https://www.ign.es/wmts/pnoa-ma?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=OI.OrthoimageCoverage&STYLE=default&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}&FORMAT=image/jpeg`,
     attribution: 'Imagery: PNOA cedido por © Instituto Geográfico Nacional de España – CC BY 4.0',
   },
@@ -620,7 +725,9 @@ export async function fetchImagery(proj, size, key, log) {
   for (const k of imageryCandidates(key, lat, lon)) {
     try {
       const out = await fetchImageryFrom(proj, size, k, log);
-      if (looksEmpty(out)) throw new Error(`${IMAGERY[k].label}: no photo here`);
+      // a national source with most of the square in one flat colour has no photo here either
+      // (the worldwide ones are kept: open sea is fairly flat too, and they are the last resort)
+      if (looksEmpty(out) || (k !== 'esri' && k !== 's2' && mostlyFlat(out))) throw new Error(`${IMAGERY[k].label}: no photo here`);
       return out;
     } catch (e) { lastErr = e; console.warn('[ogw] imagery', k, e.message); }
   }
@@ -642,6 +749,23 @@ function looksEmpty(canvas) {
   }
   const n = d.length / 4, sd = Math.sqrt(Math.max(0, sum2 / n - (sum / n) ** 2));
   return flat > n * 0.5 || sd < 4;
+}
+
+// more than 60 % of the square within a few levels of one colour: a filler tile (PNOA answers
+// beige outside Spain), not a photo
+function mostlyFlat(canvas) {
+  const s = document.createElement('canvas');
+  s.width = s.height = 48;
+  const ctx = s.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0, 48, 48);
+  const d = ctx.getImageData(0, 0, 48, 48).data, count = new Map();
+  for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 3) * 1024 + (d[i + 1] >> 3) * 32 + (d[i + 2] >> 3); count.set(k, (count.get(k) || 0) + 1); }
+  const [top] = [...count.entries()].sort((a, b) => b[1] - a[1]);
+  const [r, g, b] = [top[0] >> 10, (top[0] >> 5) & 31, top[0] & 31];
+  if (b >= r) return false; // bluish or grey-green: calm sea in a real photo
+  let near = 0;
+  for (let i = 0; i < d.length; i += 4) if (Math.abs((d[i] >> 3) - r) <= 1 && Math.abs((d[i + 1] >> 3) - g) <= 1 && Math.abs((d[i + 2] >> 3) - b) <= 1) near++;
+  return near > (d.length / 4) * 0.6;
 }
 
 const MERC = 20037508.342789244;
@@ -739,18 +863,43 @@ export async function fetchElevationIGN(proj, radius, log) {
     } finally { clearTimeout(timer); }
   }
   const dv = new DataView(buf), h = new Float32Array(W * W);
-  let missing = 0;
   for (let i = 0; i < h.length; i++) {
     const v = dv.getFloat32(i * 4, true);
-    if (!(v > -1000)) { missing++; h[i] = 0; } else h[i] = v; // no data = the sea (RGE ALTI stops at the coast)
+    // no data (-99999): the sea (RGE ALTI stops at the coast) or abroad. The WMS resamples, so the
+    // pixels at the edge of the no-data mix some of it in (-16000, -800, -37…): no data too, and so
+    // is the next pixel in, which may still carry a trace of it
+    h[i] = v > -50 ? v : NaN;
   }
-  if (missing > h.length * 0.3) throw new Error('IGN elevation: outside coverage');
-  const at = (i, j) => h[Math.min(W - 1, Math.max(0, j)) * W + Math.min(W - 1, Math.max(0, i))];
-  return (lat, lon) => {
-    const gx = ((lon - lonW) / (lonE - lonW)) * W - 0.5, gy = ((latN - lat) / (latN - latS)) * W - 0.5;
-    const i = Math.floor(gx), j = Math.floor(gy), ax = gx - i, ay = gy - j;
-    return (at(i, j) * (1 - ax) + at(i + 1, j) * ax) * (1 - ay) + (at(i, j + 1) * (1 - ax) + at(i + 1, j + 1) * ax) * ay;
-  };
+  const edge = [];
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const k = j * W + i;
+    if (!Number.isNaN(h[k])) continue;
+    if (i > 0) edge.push(k - 1);
+    if (i < W - 1) edge.push(k + 1);
+    if (j > 0) edge.push(k - W);
+    if (j < W - 1) edge.push(k + W);
+  }
+  for (const k of edge) h[k] = NaN;
+  const filled = await fillNoData(h, W, W, lonW, lonE, latS, latN, proj, half, 'IGN elevation');
+  return Object.assign(gridSampler(h, W, W, lonW, lonE, latS, latN), { filled });
+}
+
+/**
+ * The worldwide tiles have stray pixels hundreds of metres off (-552 m in the middle of Singapore's
+ * Marina Bay): a pixel more than 20 m below or above all 8 of its neighbours takes their median.
+ */
+function despeckle(h) {
+  const nb = new Float32Array(8);
+  for (let j = 1; j < 255; j++) for (let i = 1; i < 255; i++) {
+    const k = j * 256 + i;
+    let n = 0, lo = Infinity, hi = -Infinity;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue;
+      const v = h[k + dj * 256 + di];
+      nb[n++] = v; if (v < lo) lo = v; if (v > hi) hi = v;
+    }
+    if (h[k] < lo - 20 || h[k] > hi + 20) { nb.sort(); h[k] = (nb[3] + nb[4]) / 2; }
+  }
 }
 
 // Worldwide: AWS Terrarium tiles at zoom 15 (~3-5 m pixels; the data behind is national lidar in some
@@ -772,6 +921,7 @@ export async function fetchElevation(proj, radius, log, z = 15) {
       const d = ctx.getImageData(0, 0, 256, 256).data;
       const h = new Float32Array(256 * 256);
       for (let i = 0; i < h.length; i++) h[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+      despeckle(h);
       tiles.set(`${x}/${y}`, h);
     }));
   }
@@ -791,4 +941,139 @@ export async function fetchElevation(proj, radius, log, z = 15) {
     const a = px(fx, fy), b = px(fx + 1, fy), c = px(fx, fy + 1), d = px(fx + 1, fy + 1);
     return (a * (1 - ax) + b * ax) * (1 - ay) + (c * (1 - ax) + d * ax) * ay;
   };
+}
+
+// ---------- Population (how many people and cars the world shows) ----------
+
+// JRC GHS-POP R2023A, epoch 2025, 3 arc-seconds (~100 m): residents per cell, worldwide. A 12 GB
+// Cloud-Optimized GeoTIFF on the JRC's public AWS bucket (open, CORS, range requests): we read the
+// header, the offsets of the few 512 × 512 tiles under the place, and those tiles only (a few hundred KB).
+export const GHS_POP = {
+  url: 'https://jrc-ghsl.s3.eu-central-1.amazonaws.com/ghs-pop/r2023a/4326/3asec/2025/GHS_POP_E2025_GLOBE_R2023A_4326_3ss_V1_0.tif',
+  label: 'GHS-POP 2025, 100 m',
+  credit: 'Population: GHS-POP R2023A, European Commission JRC (Schiavina et al. 2023), CC BY 4.0',
+};
+
+async function rangeBytes(url, start, length, timeout = 20000, tries = 2) {
+  if (length <= 0) return new ArrayBuffer(0);
+  // no-store: the browser cache refuses some parallel range reads of the same file (ERR_CACHE_OPERATION_NOT_SUPPORTED); one retry
+  try {
+    const r = await fetch(url, { headers: { Range: `bytes=${start}-${start + length - 1}` }, cache: 'no-store', signal: AbortSignal.timeout(timeout) });
+    if (r.status !== 206) { r.body?.cancel(); throw Object.assign(new Error(r.ok ? 'no range requests' : `HTTP ${r.status}`), { final: r.ok }); } // never the whole 12 GB file
+    return await r.arrayBuffer();
+  } catch (e) {
+    if (tries <= 1 || e.final) throw e;
+    await new Promise((res) => setTimeout(res, 600));
+    return rangeBytes(url, start, length, timeout, tries - 1);
+  }
+}
+
+/** The first IFD of a (Big)TIFF: tag → { type, count, values (when small enough), at (file offset) }. */
+function readTiffIfd(buf) {
+  const dv = new DataView(buf), le = dv.getUint16(0) === 0x4949;
+  const big = dv.getUint16(2, le) === 43;
+  const u16 = (o) => dv.getUint16(o, le), u32 = (o) => dv.getUint32(o, le), u64 = (o) => Number(dv.getBigUint64(o, le));
+  const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 6: 1, 7: 1, 8: 2, 9: 4, 11: 4, 12: 8, 16: 8, 17: 8 };
+  const ifd = big ? u64(8) : u32(4);
+  const n = big ? u64(ifd) : u16(ifd), tags = {};
+  for (let i = 0; i < n; i++) {
+    const o = ifd + (big ? 8 : 2) + i * (big ? 20 : 12);
+    const tag = u16(o), type = u16(o + 2), count = big ? u64(o + 4) : u32(o + 4);
+    const size = (SIZE[type] || 1) * count, inline = size <= (big ? 8 : 4);
+    const at = inline ? o + (big ? 12 : 8) : big ? u64(o + 12) : u32(o + 8);
+    const read = (k) => { const q = at + k * SIZE[type]; return type === 3 ? u16(q) : type === 4 ? u32(q) : type === 16 ? u64(q) : type === 12 ? dv.getFloat64(q, le) : dv.getUint8(q); };
+    const values = at + size <= buf.byteLength && count <= 16 ? Array.from({ length: count }, (_, k) => read(k)) : null;
+    tags[tag] = { type, count, at, values };
+  }
+  return { tags, le };
+}
+
+/**
+ * Population around the place from GHS-POP: sampler(lat, lon) → residents per km² (0 outside the
+ * data), from the 3″ cells covering [lat/lon box of ±half metres]. Throws when the data can't be read.
+ */
+export async function fetchPopulationGHS(proj, half) {
+  const { cell, sx, sy } = await readGhsGrid(GHS_POP.url, proj, half, 'GHS-POP');
+  const kmX = sx * 111.32, kmY = sy * 110.574; // cell size (km) at the equator
+  return (lat, lon) => {
+    const p = cell(lat, lon);
+    return p > 0 ? p / (kmX * Math.cos((lat * Math.PI) / 180) * kmY) : 0;
+  };
+}
+
+// JRC GHS-BUILT-H R2023A, epoch 2018, 3″ (~100 m): the average net height of the buildings in each
+// cell (metres), estimated worldwide from satellite data (ALOS World 3D, Sentinel-2, Landsat).
+// Same bucket and layout as GHS-POP. Used only for buildings whose own data has no height.
+export const GHS_BUILT_H = {
+  url: 'https://jrc-ghsl.s3.eu-central-1.amazonaws.com/ghs-built-h-anbh/r2023a/4326/3asec/2018/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_4326_3ss_V1_0.tif',
+  label: 'GHS-BUILT-H 2018, 100 m',
+  credit: 'Building heights (estimated, where the map has none): GHS-BUILT-H R2023A, European Commission JRC (Pesaresi & Politis 2023), CC BY 4.0',
+};
+
+/**
+ * Building height around the place from GHS-BUILT-H: sampler(lat, lon) → the cell's average
+ * building height in metres (0: no building there, or outside the data). Throws when it can't be read.
+ */
+export async function fetchBuildingHeightGHS(proj, half) {
+  const { at, cell, sx, sy, x0, y0 } = await readGhsGrid(GHS_BUILT_H.url, proj, half, 'GHS-BUILT-H');
+  // bilinear between the cell centres, over the cells that have buildings only (no step at every
+  // 100 m cell edge, and an empty cell next door doesn't pull the heights down); .cell(lat, lon) →
+  // { key, h }: the cell itself and its own value
+  return Object.assign((lat, lon) => {
+    const gx = (lon - x0) / sx - 0.5, gy = (y0 - lat) / sy - 0.5, c = Math.floor(gx), r = Math.floor(gy);
+    let s = 0, w = 0;
+    for (const [dc, dr] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const h = at(c + dc, r + dr), k = (dc ? gx - c : 1 - gx + c) * (dr ? gy - r : 1 - gy + r);
+      if (h > 0 && h < 1000) { s += h * k; w += k; }
+    }
+    return w > 1e-6 ? s / w : 0;
+  }, {
+    cell: (lat, lon) => {
+      const h = cell(lat, lon);
+      return { key: `${Math.floor((lon - x0) / sx)},${Math.floor((y0 - lat) / sy)}`, h: h > 0 && h < 1000 ? h : 0 };
+    },
+  });
+}
+
+/**
+ * A JRC GHSL Cloud-Optimized GeoTIFF (WGS84, 3″, float tiles, deflate): the 512 × 512 tiles under
+ * [lat/lon box of ±half metres] only. Returns { cell(lat, lon) → raw value (0 outside), at(column, row),
+ * sx, sy (cell size, degrees), x0, y0 (west and north edges of the grid) }.
+ */
+async function readGhsGrid(url, proj, half, name) {
+  const { tags, le } = readTiffIfd(await rangeBytes(url, 0, 16384));
+  const v = (t) => tags[t]?.values?.[0];
+  const W = v(256), H = v(257), tw = v(322), th = v(323), bits = v(258), comp = v(259) ?? 1;
+  if (!tw || ![1, 8, 32946].includes(comp) || (v(339) ?? 1) !== 3 || ![32, 64].includes(bits) || (v(317) ?? 1) !== 1) throw new Error(`${name}: unexpected GeoTIFF layout`);
+  const [sx, sy] = tags[33550].values, x0 = tags[33922].values[3], y0 = tags[33922].values[4];
+  // the two corners, whichever way round (toLatLon takes east, north)
+  const [la1, lo1] = proj.toLatLon(-half, half), [la2, lo2] = proj.toLatLon(half, -half);
+  const latN = Math.max(la1, la2), latS = Math.min(la1, la2), lonW = Math.min(lo1, lo2), lonE = Math.max(lo1, lo2);
+  const c0 = Math.max(0, Math.floor((lonW - x0) / sx)), c1 = Math.min(W - 1, Math.floor((lonE - x0) / sx));
+  const r0 = Math.max(0, Math.floor((y0 - latN) / sy)), r1 = Math.min(H - 1, Math.floor((y0 - latS) / sy));
+  const across = Math.ceil(W / tw), tx0 = Math.floor(c0 / tw), tx1 = Math.floor(c1 / tw), ty0 = Math.floor(r0 / th), ty1 = Math.floor(r1 / th);
+  const offW = tags[324].type === 16 ? 8 : 4, cntW = tags[325].type === 16 ? 8 : 4, nx = tx1 - tx0 + 1;
+  const tiles = new Map();
+  await Promise.all(Array.from({ length: ty1 - ty0 + 1 }, async (_, k) => {
+    const first = (ty0 + k) * across + tx0;
+    const [offs, cnts] = await Promise.all([rangeBytes(url, tags[324].at + first * offW, nx * offW), rangeBytes(url, tags[325].at + first * cntW, nx * cntW)]);
+    const od = new DataView(offs), cd = new DataView(cnts);
+    await Promise.all(Array.from({ length: nx }, async (_, i) => {
+      const off = offW === 8 ? Number(od.getBigUint64(i * 8, le)) : od.getUint32(i * 4, le);
+      const cnt = cntW === 8 ? Number(cd.getBigUint64(i * 8, le)) : cd.getUint32(i * 4, le);
+      let raw = cnt ? await rangeBytes(url, off, cnt) : null; // no bytes: an empty (sparse) tile
+      if (raw && comp !== 1) raw = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+      const dv = raw && new DataView(raw), n = tw * th, out = new Float32Array(n);
+      if (dv) for (let p = 0; p < n; p++) out[p] = bits === 64 ? dv.getFloat64(p * 8, le) : dv.getFloat32(p * 4, le);
+      tiles.set(`${tx0 + i}/${ty0 + k}`, out);
+    }));
+  }));
+  const at = (c, r) => {
+    const t = tiles.get(`${Math.floor(c / tw)}/${Math.floor(r / th)}`);
+    if (!t) return 0;
+    const p = t[(r % th) * tw + (c % tw)];
+    return Number.isFinite(p) ? p : 0;
+  };
+  const cell = (lat, lon) => at(Math.floor((lon - x0) / sx), Math.floor((y0 - lat) / sy));
+  return { cell, at, sx, sy, x0, y0 };
 }
