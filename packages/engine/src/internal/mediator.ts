@@ -16,6 +16,7 @@ import {
 import gsap from "gsap";
 import { Vector3, Object3D } from "three";
 import { resizer } from "./utils/resizer";
+import { requestPointerLockSafe } from "./pointer-lock";
 
 const LOCAL_EVENTS = {
   TOUCH_MOVE: "touchmove",
@@ -86,6 +87,7 @@ class Mediator {
   keyupRef: (ev: KeyboardEvent) => void;
   pointerLockRef: (ev: Event) => void;
   dblClickRef: (e: MouseEvent) => void;
+  mouseLeaveRef: (e: MouseEvent) => void;
 
   canvasBoundingRect: CanvasBoundingRect;
   isDragging: boolean;
@@ -132,6 +134,7 @@ class Mediator {
     this.keyupRef = this.keyup.bind(this);
     this.pointerLockRef = this.pointerLock.bind(this);
     this.dblClickRef = this.dblClick.bind(this);
+    this.mouseLeaveRef = this.mouseLeave.bind(this);
 
     this.canvasBoundingRect = {
       left: 0,
@@ -194,6 +197,7 @@ class Mediator {
     }
 
     this.removeEvents();
+    gsap.ticker.remove(this.updateEvent);
     this._isPlaying = false;
     emitter.emit(EngineEvents.PAUSE, null);
   };
@@ -277,7 +281,7 @@ class Mediator {
       CANVAS.addEventListener(LOCAL_EVENTS.TOUCH_END, this.mouseupRef);
       CANVAS.addEventListener(LOCAL_EVENTS.TOUCH_CANCEL, this.mouseupRef);
     } else {
-      window.addEventListener("mouseleave", this.mouseLeave.bind(this));
+      window.addEventListener("mouseleave", this.mouseLeaveRef);
       CANVAS.addEventListener(EngineEvents.MOUSE_MOVE, this.mousemoveRef);
       CANVAS.addEventListener(EngineEvents.MOUSE_DOWN, this.mousedownRef);
       CANVAS.addEventListener(EngineEvents.MOUSE_UP, this.mouseupRef);
@@ -295,6 +299,7 @@ class Mediator {
       CANVAS.removeEventListener(EngineEvents.TOUCH_START, this.mousedownRef);
       CANVAS.removeEventListener(EngineEvents.TOUCH_END, this.mouseupRef);
     } else {
+      window.removeEventListener("mouseleave", this.mouseLeaveRef);
       CANVAS.removeEventListener(EngineEvents.DBL_CLICK, this.dblClickRef);
       CANVAS.removeEventListener(EngineEvents.MOUSE_MOVE, this.mousemoveRef);
       CANVAS.removeEventListener(EngineEvents.MOUSE_DOWN, this.mousedownRef);
@@ -315,7 +320,7 @@ class Mediator {
     // Request pointer lock synchronously within the user gesture callback
     // This must happen before the event is stored for async emission
     if (this._requestPointerLockOnClick && !IS_TOUCH && !IS_POINTER_LOCK()) {
-      CANVAS?.requestPointerLock?.();
+      requestPointerLockSafe(CANVAS);
     }
 
     if ("changedTouches" in e && e.changedTouches) {

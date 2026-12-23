@@ -225,7 +225,7 @@
         "colliderType": "CAPSULE"
       },
       "_version": 1772805483736,
-      "url": "/engine-assets/vrms/human.vrm",
+      "url": "",
       "picture": "",
       "awaitAvatarLoading": true,
       "awaitPictureLoading": true,
@@ -295,8 +295,8 @@
       "textureOpts": {
         "id": "grid",
         "name": "Grid",
-        "image": "/engine-assets/terrain/gridImg-v2.png",
-        "path": "/engine-assets/terrain/grid-v2.png",
+        "image": "/engine-assets/terrain/grid.jpg",
+        "path": "/engine-assets/terrain/grid.jpg",
         "format": ".jpg"
       },
       "tiles": 20,
@@ -313,7 +313,7 @@
       "textureSideOpts": {
         "id": "grass",
         "name": "Grass",
-        "image": "/engine-assets/terrain/grassImg-v2.png",
+        "image": "/engine-assets/terrain/grass.jpg",
         "path": "/engine-assets/terrain/grass.jpg",
         "format": ".jpg"
       },

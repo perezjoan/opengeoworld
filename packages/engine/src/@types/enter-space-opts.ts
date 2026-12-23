@@ -80,6 +80,39 @@ export interface EnterSpaceOpts {
   hot?: boolean;
 
   /**
+   * Enable chunk-based world loading.
+   * When true, only global components load initially;
+   * spatial chunks stream in as the camera moves.
+   */
+  chunked?: boolean;
+
+  /**
+   * Chunk streaming options, used only when {@link chunked} is true.
+   */
+  chunkOpts?: {
+    /**
+     * Resolves a chunk key to the URL its data is fetched from. Defaults to
+     * the statically-served `/data/chunks/<key>.json`. Hosts that gate chunks
+     * behind an authenticated route override this.
+     */
+    chunkUrl?: (key: string) => string;
+    /** Called when the host denies access to a chunk (HTTP 403). */
+    onForbidden?: (key: string) => void;
+    /**
+     * Awaited before the outgoing chunk is unloaded — use it to show a loading
+     * indicator or fade the screen out.
+     */
+    onTransitionStart?: () => Promise<void>;
+    /** Called once the incoming chunk is in place, including on failure. */
+    onTransitionEnd?: () => void;
+    /**
+     * Components that are not needed to start (people, cars...). They load
+     * once `space.chunks.releaseLater()` is called.
+     */
+    loadLater?: (entry: any) => boolean;
+  };
+
+  /**
    * Asset resolver configuration.
    *
    * @remarks
@@ -150,9 +183,11 @@ export interface CreateSpaceResult {
    * and any other game state that should be ready before the player
    * sees the scene.
    *
+   * @param opts.waitForFade - `false` resolves as soon as the world is ready to
+   * be seen, while the intro is still fading out over it. Defaults to `true`.
    * @returns A promise that resolves when the intro fade completes
    */
-  reveal: () => Promise<void>;
+  reveal: (opts?: { waitForFade?: boolean }) => Promise<void>;
 }
 
 // Forward declaration for Space type (actual import would create circular dependency)

@@ -48,7 +48,7 @@ function toThreeColor(color) {
  * const title = await space.components.create({
  *   type: "text",
  *   text: "Welcome to the Game",
- *   font: "playfair-regular",
+ *   font: "droid-serif-regular",
  *   align: "center",
  *   textColor: "#ff9900",
  *   opacity: 0.9,
@@ -64,7 +64,7 @@ function toThreeColor(color) {
  * const marker = await space.components.create({
  *   type: "text",
  *   text: "Checkpoint",
- *   font: "aeonik-medium",
+ *   font: "droid-sans-regular",
  *   instanced: true,
  *   instancedBillBoard: true,
  *   textColor: "#00ff00",

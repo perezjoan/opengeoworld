@@ -89,7 +89,6 @@ export class GrassBatch {
         //
         this.data = data;
 
-        console.log("batch update", data);
 
         this.material.updateColors(data);
     }

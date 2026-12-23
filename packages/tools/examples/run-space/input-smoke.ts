@@ -1,5 +1,5 @@
-import { defineSpaceProgram } from "@opengeoworld/tools/space";
-import * as engineInput from "@opengeoworld/engine/input";
+import { defineSpaceProgram } from "@reliefjs/tools/space";
+import * as engineInput from "@reliefjs/engine/input";
 
 const inputApi = (engineInput as any).default ?? engineInput;
 const {

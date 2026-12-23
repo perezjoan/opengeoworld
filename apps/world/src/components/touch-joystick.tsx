@@ -1,6 +1,6 @@
 "use client";
 
-import { sharedControlState } from "@opengeoworld/engine/input";
+import { sharedControlState } from "@reliefjs/engine/input";
 import { useEffect, useRef, useState } from "react";
 
 type JoystickPosition = {

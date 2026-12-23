@@ -7,7 +7,7 @@ import {
   makeTempProjectDir,
   publicPathFromUrl,
   runCli,
-  soccerFieldFixture,
+  modelFixture,
 } from "./support/cli-test-helpers";
 
 describe("optimize-model CLI", () => {
@@ -15,13 +15,13 @@ describe("optimize-model CLI", () => {
     const projectDir = makeTempProjectDir();
 
     copyFixture(
-      soccerFieldFixture,
-      path.join(projectDir, "public", "soccer-field.glb"),
+      modelFixture,
+      path.join(projectDir, "public", "drink-machine.glb"),
     );
 
     const { stdout, exitCode } = runCli([
       "optimize-model",
-      "/soccer-field.glb",
+      "/drink-machine.glb",
       `--project-dir=${projectDir}`,
     ]);
 
@@ -56,13 +56,13 @@ describe("optimize-model CLI", () => {
     const projectDir = makeTempProjectDir();
 
     copyFixture(
-      soccerFieldFixture,
-      path.join(projectDir, "public", "soccer-field.glb"),
+      modelFixture,
+      path.join(projectDir, "public", "drink-machine.glb"),
     );
 
     const { stdout, exitCode } = runCli([
       "optimize-model",
-      "/soccer-field.glb",
+      "/drink-machine.glb",
       "--no-draco",
       "--no-meshopt",
       "--no-weld",

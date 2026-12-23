@@ -1,5 +1,5 @@
 {
-  "name": "@opengeoworld/engine",
+  "name": "@reliefjs/engine",
   "version": "0.1.0",
   "private": true,
   "main": "src/index.ts",
@@ -8,6 +8,7 @@
     "./headless": "./src/engine-headless.ts",
     "./controls": "./src/controls/index.ts",
     "./input": "./src/input/index.ts",
+    "./geo": "./src/geo/index.ts",
     "./internal": "./src/internal.ts",
     "./space": "./src/space/index.ts",
     "./space/gui-types": "./src/space/gui-types.ts",
@@ -25,6 +26,7 @@
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.11.2",
+    "@reliefjs/world-config": "workspace:*",
     "@pixiv/three-vrm": "^2.0.6",
     "@pixiv/three-vrm-springbone": "^2.0.6",
     "@recast-navigation/core": "^0.38.0",
@@ -32,6 +34,7 @@
     "dat.gui": "^0.7.9",
     "detect-gpu": "^5.0.37",
     "gsap": "^3.12.2",
+    "hls.js": "1.5.20",
     "postprocessing": "^6.38.0",
     "react": "^18",
     "react-dom": "^18",

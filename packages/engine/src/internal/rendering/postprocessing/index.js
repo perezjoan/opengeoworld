@@ -12,6 +12,8 @@ import {
 
 import Renderer from "../../renderer";
 
+import Camera from "../../../camera";
+
 import { FBO_DEBUG, DPI } from "../../constants";
 
 import Quad from "./quad";
@@ -24,6 +26,8 @@ import FBOHelper from "../../utils/globals/fbo-helper";
 import Shared from "../../utils/globals/shared";
 
 import { POST_TYPES } from "./constants";
+
+import Occlusion from "../../occlusion";
 
 import { incrementFrame } from "../../utils/frame-counter";
 
@@ -92,6 +96,11 @@ class PostProcessing {
     }
     incrementFrame();
 
+    // FPS: cull with the frustum of the pose actually rendered this frame
+    Camera.refreshFrustumForRender(camera);
+
+    Occlusion.beginFrame(camera);
+
     emitter.emit(EngineEvents.BEFORE_SCENE_RENDER, scene, camera);
 
     let oldRenderTarget = Renderer.getRenderTarget();
@@ -146,6 +155,8 @@ class PostProcessing {
         Renderer.setRenderTarget(oldRenderTarget);
       }
     }
+
+    Occlusion.endFrame(camera);
   }
 
   renderOcclusionTarget(scene, camera) {

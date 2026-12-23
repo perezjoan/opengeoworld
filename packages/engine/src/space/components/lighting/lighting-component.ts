@@ -195,6 +195,7 @@ export class LightingComponent extends Component3D<LightingComponentData> {
 
     /** @internal */
     protected dispose() {
+        this._lighting?.dispose();
         this._lighting = null as any;
     }
 }

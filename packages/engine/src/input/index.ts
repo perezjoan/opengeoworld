@@ -1,5 +1,5 @@
 /**
- * AWE Input System
+ * Input System
  *
  * A Unity-inspired input system supporting multiple devices (keyboard, mouse, gamepad, touch)
  * with semantic actions, event-driven callbacks, and continuous value polling.
@@ -10,7 +10,7 @@
  *
  * @example
  * ```ts
- * import { createInputs, Keyboard, Gamepad } from "awe-engine";
+ * import { createInputs, Keyboard, Gamepad } from "@reliefjs/engine";
  *
  * const inputs = createInputs({
  *   Move: { type: "vector2", bindings: [Keyboard.wasd(), Gamepad.leftStick()] },

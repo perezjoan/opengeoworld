@@ -11,6 +11,7 @@ import emitter from "../internal/engine-emitter";
 import { EngineEvents, MouseEventData } from "../internal/engine-events";
 import { Physics } from "../physics";
 import type { PhysicsEngine } from "../physics/types";
+import { requestPointerLockSafe } from "../internal/pointer-lock";
 
 const TWO_PI = Math.PI * 2;
 const MIN_POLAR_ANGLE = 0.1;
@@ -440,7 +441,7 @@ export class CameraRig {
   /** Request pointer lock */
   requestPointerLock(): void {
     if (this._usePointerLock && this._canvas) {
-      this._canvas.requestPointerLock();
+      requestPointerLockSafe(this._canvas);
     }
   }
 
@@ -682,7 +683,7 @@ export class CameraRig {
 
   private _onCanvasClick = (): void => {
     if (this._active && this._usePointerLock && this._canvas) {
-      this._canvas.requestPointerLock();
+      requestPointerLockSafe(this._canvas);
     }
   };
 

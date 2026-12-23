@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { DialogComponent } from "./dialog-component";
 import { DialogFactory } from "../../../internal/dialog";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class DialogComponentFactory extends DefaultComponentFactory<DialogComponent> {
@@ -9,7 +10,7 @@ export class DialogComponentFactory extends DefaultComponentFactory<DialogCompon
     static info = {
         type: "dialog",
         title: "Dialog",
-        image: "/components/model.png",
+        image: Assets.icons.dialog,
     };
 
     static {

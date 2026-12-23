@@ -1,6 +1,5 @@
 import WorkerPool from "../../../../utils/worker-pool";
 
-// import animationJson from "../../data/animations.json";
 import VRMAnimation from "../../animations";
 
 import { IS_MOBILE, FPS_BAKING } from "../../../../constants";

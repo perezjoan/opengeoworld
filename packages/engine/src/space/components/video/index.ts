@@ -2,6 +2,7 @@ import { DefaultComponentFactory } from "../../abstract/default-component-factor
 
 import { VideoComponent } from "./video-component";
 import { VideoFactory } from "../../../internal/media/video";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class VideoComponentFactory extends DefaultComponentFactory<VideoComponent> {
@@ -10,8 +11,7 @@ export class VideoComponentFactory extends DefaultComponentFactory<VideoComponen
   static info = {
     type: "video",
     title: "Video",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmXTXCGaXGBxivCpdDNZQEx1qeCaTx1JmtbSUEhgCFJFCD",
+    image: Assets.icons.video,
     transform: true,
     draggable: true,
     is2D: true,

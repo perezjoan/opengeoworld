@@ -1,4 +1,5 @@
 import Renderer from '../../../../renderer'
+import { shadowPassNeedsAllInstances } from '../../../../shadow-refresh'
 
 import DynamicOctree from './octree'
 
@@ -183,8 +184,11 @@ export default class OctreeSorter {
         if( this.octree ) {
     
             var res; 
+
+            // one shared rule (static shadow refresh or mirror pass), per frame
+            const needsAllInstances = shadowPassNeedsAllInstances()
     
-            if( Renderer.shadowMap.autoUpdate == false ) {
+            if( !needsAllInstances ) {
     
                 res = this.octree.query(frustum, { distance: true, position: position, transparent: false });
     
@@ -244,7 +248,7 @@ export default class OctreeSorter {
     
                 // deal with lod 
     
-                if( geometry.isLOD && res.boxes[i].distance != null && Renderer.shadowMap.autoUpdate == false ){
+                if( geometry.isLOD && res.boxes[i].distance != null && !needsAllInstances ){
                     
                     // console.log( res.boxes[i].distance < 200 ? 0 : 1  )
                     scope = geometry._lods[ this.findInterval( res.boxes[i].distance, DISTANCES ) ]

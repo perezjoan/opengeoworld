@@ -1,5 +1,6 @@
 import { ShaderMaterial, Color, TextureLoader, RepeatWrapping, UniformsUtils, UniformsLib, Texture } from 'three'
 
+import { Assets } from '../../resources/assets'
 import emitter from '../../engine-emitter'
 import { EngineEvents } from '../../engine-events'
 
@@ -296,18 +297,14 @@ export default class QuadMaterial extends ShaderMaterial {
 
         const loader = new TextureLoader()
 
-        const rawGrassLink = 'https://raw.githubusercontent.com/thebenezer/FluffyGrass/34745a1028067e90591bd388df60117edbefa23a/public/grass.jpeg'
-        const rawNoiseLink = 'https://raw.githubusercontent.com/thebenezer/FluffyGrass/34745a1028067e90591bd388df60117edbefa23a/public/perlinnoise.webp'
-
-
-        loader.load(rawGrassLink, ( tex )=>{
+        loader.load(Assets.textures.grassBlades, ( tex )=>{
 
             this.uniforms.uGrassAlphaTexture.value = tex 
 
             tex.needsUpdate = true 
         });
         
-        loader.load(rawNoiseLink, ( tex )=>{
+        loader.load(Assets.textures.grassNoise, ( tex )=>{
 
             tex.wrapS = tex.wrapT = RepeatWrapping
 

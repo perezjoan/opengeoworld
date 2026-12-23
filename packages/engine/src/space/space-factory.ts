@@ -1,5 +1,6 @@
 import { Space } from "./space";
 import { ComponentManager } from "./components/index";
+import { ChunkManager } from "./chunk-manager";
 import { Physics } from "../physics/index";
 import { DEBUG_PHYSICS } from "../internal/constants";
 import { ComponentsRegistry } from "./registry/index";
@@ -20,13 +21,29 @@ class SpaceFactory {
   physics: PhysicsEngine;
 
   async get(opts: SpaceOpts) {
+    const before = this.current;
+
+    try {
+      return await this._get(opts);
+    } catch (err) {
+      // A file of the world failed: take away what was built so far
+      if (!before && this.current) this.dispose(this.current);
+      throw err;
+    }
+  }
+
+  private async _get(opts: SpaceOpts) {
     //
     if (this.current) {
       //
       throw new Error("Space already exists (dispose it first)");
     }
 
-    const components = opts.game.components;
+    // When chunked, only build global components initially.
+    // Chunk-specific components are streamed in by ChunkManager.
+    const components = opts.chunked
+      ? ChunkManager.filterGlobals(opts.game.components)
+      : opts.game.components;
 
     const componentData = this._buildTree(components);
 
@@ -68,6 +85,13 @@ class SpaceFactory {
 
     // Initialize space lifecycle after components are built
     space._lifecycle.init();
+
+    // Initialize chunk manager when chunked
+    if (opts.chunked) {
+      const chunks = new ChunkManager();
+      space.chunks = chunks;
+      chunks.init(space, opts.chunkOpts);
+    }
 
     if (opts.runtime !== "headless") {
       const { Hot } = await import("./hot-reload");

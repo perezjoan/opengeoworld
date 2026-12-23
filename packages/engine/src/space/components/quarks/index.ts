@@ -4,6 +4,7 @@ import { BatchedRenderer } from "three.quarks";
 import emitter from "../../../internal/engine-emitter";
 import { EngineEvents } from "../../../internal/engine-events";
 import Scene from "../../../internal/scene";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class QuarksComponentFactory extends DefaultComponentFactory<QuarksComponent> {
@@ -13,8 +14,7 @@ export class QuarksComponentFactory extends DefaultComponentFactory<QuarksCompon
   static info = {
     type: "quarks",
     title: "Quarks Effect",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmWM4wvcfR9cUm9jQWyxgqmFs4Kowoud7Qow78ZLQ9P8ph",
+    image: Assets.icons.quarks,
     draggable: true,
     transform: true,
     studioTab: "worldSettings",

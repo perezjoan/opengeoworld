@@ -34,7 +34,7 @@ export interface AvatarComponentData extends Component3DData {
 
     /**
      * URL of the VRM (.vrm or .glb) avatar file to load and display.
-     * Defaults to the built-in "sunshine" avatar preset.
+     * Defaults to the built-in "courier" avatar.
      */
     url: string;
 

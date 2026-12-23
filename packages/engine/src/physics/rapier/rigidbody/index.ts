@@ -80,12 +80,15 @@ export class RapierRigidBody implements RigidBody {
     //
     this._rbPosition.copy(pos);
     this._currentRbPosition.copy(pos);
+    // Nothing to blend from: otherwise the next frame can glide in from the old place.
+    this._prevRbPosition.copy(pos);
   }
 
   private _resetQuaternion(quat: Quaternion) {
     //
     this._rbQuaternion.copy(quat);
     this._currentRbQuaternion.copy(quat);
+    this._prevRbQuaternion.copy(quat);
   }
 
   private _createRigidBody() {

@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { POST_PROCESSINGS, POST_TYPES } from "./data";
 import { PostProcessingComponent } from "./post-pro-component";
+import { Assets } from "../../../internal/resources/assets";
 
 export type { PostProcessingComponentData } from "./post-pro-data";
 
@@ -13,7 +14,7 @@ export class PostProComponentFactory extends DefaultComponentFactory<PostProcess
     static info = {
         type: "postprocessing",
         title: "Filters",
-        image: "https://cyber.mypinata.cloud/ipfs/QmUngiVamm1DRTfXnLnvWVrtigSkZ8QfiQJow6xCnPvt8F?filename=filters.png",
+        image: Assets.icons.postprocessing,
         help: {
             desc: "Add a filter to your entire world.  Choose between one of our presets or upload your own.",
         },

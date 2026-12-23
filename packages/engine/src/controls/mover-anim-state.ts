@@ -95,6 +95,8 @@ export interface MoverAnimDoubleJumpConfig<TContext = {}> {
 /** Configuration for the falling state. */
 export interface MoverAnimFallConfig<TContext = {}> {
   clip: StateClip<MoverAnimContext<TContext>>;
+  /** Cross-fade into the fall (seconds), asked each time it starts. Default: `defaultBlendTime`. */
+  blendTime?: () => number | undefined;
   /** Guard for transitioning from ground to falling (e.g. walking off a ledge).
    *  Default: `!mover.grounded && stateTime > 0`. */
   fromGroundWhen?: (ctx: MoverAnimMachineContext<TContext>) => boolean;
@@ -237,7 +239,12 @@ export function createMoverAnimStateMachine<TContext = {}>(
     run: { clip: config.locomotionClips.run },
     sprint: { clip: config.locomotionClips.sprint },
     jump: { clip: config.jump.clip, loop: "once" as const },
-    falling: { clip: config.fall.clip },
+    falling: {
+      clip: config.fall.clip,
+      get blendTime() {
+        return config.fall.blendTime?.();
+      },
+    },
     ...(config.doubleJump
       ? {
           jump_double: {

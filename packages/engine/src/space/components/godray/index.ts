@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { GodrayComponent } from "./godray-component";
 import { GodrayFactory } from "../../../internal/godray";
+import { Assets } from "../../../internal/resources/assets";
 
 // import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 // import { PlatformComponent } from "./platformcomponent";
@@ -18,7 +19,7 @@ export class GodrayComponentFactory extends DefaultComponentFactory<GodrayCompon
     static info = {
         type: "godray",
         title: "Godray",
-        image: "https://cyber.mypinata.cloud/ipfs/QmYCMkRiYvwEHW2SSLgmASSxP8FpGRZ8hep5dEUDGecqeV?filename=godray.png",
+        image: Assets.icons.godray,
         draggable: true,
         transform: true,
         studioTab: "worldSettings",

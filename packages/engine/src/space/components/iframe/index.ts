@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { ImageFactory } from "../../../internal/media/image";
 import { IframeComponent } from "./iframe-component";
+import { Assets } from "../../../internal/resources/assets";
 
 
 /** @internal */
@@ -12,7 +13,7 @@ export class IframeComponentFactory extends DefaultComponentFactory<IframeCompon
     static info = {
         type: "iframe",
         title: "Iframe",
-        image: "https://cyber.mypinata.cloud/ipfs/Qmc4CdgczeQ7hAj8dAtFiFgPUuDE2zntmoRC2TvWuiDLCm?filename=iframe.png",
+        image: Assets.icons.iframe,
         draggable: true,
         transform: true,
         is2D: true,
@@ -27,7 +28,7 @@ export class IframeComponentFactory extends DefaultComponentFactory<IframeCompon
             kit: "cyber",
             type: "iframe",
             name: "",
-            url: "https://docs.oncyber.io/",
+            url: "https://example.com/",
             mime_type: "",
             position: { x: 0, y: 0, z: 0 },
             rotation: { x: 0, y: 0, z: 0 },

@@ -4,7 +4,7 @@ This file provides guidance to AI coding assistants when working with code in th
 
 ## Package Overview
 
-`@opengeoworld/tools` is a Node.js library for optimizing 3D assets (GLTF/GLB, VRM) and textures. It provides compression, format conversion, and upload utilities for the oncyberio engine ecosystem.
+`@reliefjs/tools` is a Node.js library for optimizing 3D assets (GLTF/GLB, VRM) and textures. It provides compression, format conversion, and upload utilities for the Relief.js engine ecosystem.
 
 ## Commands
 
@@ -27,7 +27,7 @@ import {
   optimizeGLTF,
   processVRMBuffer,
   OptimizeService,
-} from "@opengeoworld/tools";
+} from "@reliefjs/tools";
 ```
 
 ### Module Structure

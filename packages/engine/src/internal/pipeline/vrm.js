@@ -243,7 +243,6 @@ class VRMPipeline {
         }
         else {
 
-            console.log(' recompute' )
             console.log( 'already is a mesh pipeline')
         }
         
@@ -440,7 +439,6 @@ class VRMPipeline {
         }
         else {
 
-            console.log(' recompute' )
             console.log('already is a mesh pipeline')
         }
         

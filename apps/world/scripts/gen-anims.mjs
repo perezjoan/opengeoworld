@@ -1,10 +1,9 @@
 // Generates the avatar animations of opengeoworld, keyframed in code (original work, no motion
-// capture): idle, walk, run, sprint, jump, double jump, falling, landing, fly (hover), sitting.
+// capture): idle, walk, run, sprint, jump, double jump, falling, landing.
 //
 //   node apps/world/scripts/gen-anims.mjs
 //
 // Output (three.js AnimationClip JSON, the format the engine loads):
-//   public/engine-assets/jsons/defaultAnims.json   { idle, walk, run, jump, fly, sitting }
 //   public/assets/anims/<name>.json                 the clips named in data/scene.base.json
 //
 // How the engine reads them (packages/engine/.../load-mixamo-animation.js): track names use the
@@ -197,37 +196,6 @@ function landing(depth = 1, roll = false) {
   };
 }
 
-function hover(t, ph) {
-  const a = ph * TAU, s = Math.sin(a);
-  return {
-    hips: [0, 1 + 0.01 * s, 0],
-    bones: {
-      spine: rot({ x: 2 }),
-      head: rot({ x: -2 }),
-      ...leg('left', { thigh: -8, knee: 18 + 4 * s, foot: 25 }),
-      ...leg('right', { thigh: -4, knee: 22 - 4 * s, foot: 25 }),
-      ...arm('left', { down: 45 + 4 * s, swing: -5, elbow: 15, out: 5 }),
-      ...arm('right', { down: 45 + 4 * s, swing: -5, elbow: 15, out: 5 }),
-    },
-  };
-}
-
-function sitting(t, ph) {
-  const br = Math.sin(ph * TAU * 2);
-  return {
-    hips: [0, 0.56, 0.08],
-    bones: {
-      spine: rot({ x: -4 + 0.6 * br }),
-      chest: rot({ x: 2 }),
-      head: rot({ x: 4 }),
-      ...leg('left', { thigh: -88, knee: 92, foot: -4, splay: 4 }),
-      ...leg('right', { thigh: -86, knee: 88, foot: -4, splay: 5 }),
-      ...arm('left', { down: 78, swing: -38, elbow: 48 }),
-      ...arm('right', { down: 78, swing: -38, elbow: 48 }),
-    },
-  };
-}
-
 // ---------------------------------------------------------------- write
 const C = {
   idle: clip('idle', 3.2, idle),
@@ -240,8 +208,6 @@ const C = {
   land: clip('land', 0.45, landing(0.6)),
   landHard: clip('land_hard', 0.55, landing(1)),
   landRoll: clip('land_roll', 0.6, landing(1, true)),
-  fly: clip('fly', 2.4, hover),
-  sitting: clip('sitting', 4, sitting),
 };
 
 const write = (rel, obj) => {
@@ -249,8 +215,6 @@ const write = (rel, obj) => {
   mkdirSync(join(p, '..'), { recursive: true });
   writeFileSync(p, JSON.stringify(obj));
 };
-
-write('engine-assets/jsons/defaultAnims.json', { idle: C.idle, walk: C.walk, run: C.run, jump: C.jump, fly: C.fly, sitting: C.sitting });
 
 const files = {
   idle: C.idle, walk: C.walk, run: C.run, sprint: C.sprint,
@@ -260,4 +224,4 @@ const files = {
   drop_walking_roll: C.landRoll, drop_running_roll: C.landRoll, drop_sprinting_roll: C.landRoll,
 };
 for (const [name, c] of Object.entries(files)) write(`assets/anims/${name}.json`, { ...c, name });
-console.log(`wrote defaultAnims.json + ${Object.keys(files).length} clips (${Object.keys(C).length} distinct motions)`);
+console.log(`wrote ${Object.keys(files).length} clips (${Object.keys(C).length} distinct motions)`);

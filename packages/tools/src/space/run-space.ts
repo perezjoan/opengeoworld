@@ -79,6 +79,11 @@ function createSceneAssetResolver(scenePath: string, publicDir: string | null) {
       return url;
     }
 
+    // the engine's stock files, also when they were not copied to the public folder
+    if (url.startsWith("/engine-assets/")) {
+      return new URL(`../../../engine/assets/${url.slice("/engine-assets/".length)}`, import.meta.url).href;
+    }
+
     if (url.startsWith("/") && publicDir) {
       return pathToFileURL(resolve(publicDir, url.slice(1))).href;
     }

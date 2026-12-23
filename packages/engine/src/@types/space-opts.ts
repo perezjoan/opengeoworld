@@ -20,6 +20,20 @@ export interface SpaceOpts {
     /** Runtime profile ("web" | "headless") */
     runtime?: RuntimeProfile;
     /** Additional loading options */
+    /** Enable chunk-based loading. When true, only global components are
+     *  loaded initially; spatial chunks are streamed in at runtime. */
+    chunked?: boolean;
+    /** Chunk streaming options, used only when {@link chunked} is true. */
+    chunkOpts?: {
+        chunkUrl?: (key: string) => string;
+        onForbidden?: (key: string) => void;
+        onTransitionStart?: () => Promise<void>;
+        onTransitionEnd?: () => void;
+        loadLater?: (entry: any) => boolean;
+        /** Gets a late component ready to be drawn, before it is shown. */
+        prepare?: (component: any) => Promise<void> | undefined;
+    };
+    /** Additional loading options */
     loadOpts?: {
         /**
          * Enable loose mode for more permissive loading.

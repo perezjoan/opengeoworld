@@ -6,16 +6,16 @@ import { XYZ } from "../types";
  *
  * Available font families for the {@link TextComponent}.
  *
- * - `"aeonik-bold"` — Aeonik Bold, a modern sans-serif typeface with bold weight.
- * - `"aeonik-medium"` — Aeonik Medium, a modern sans-serif typeface with medium weight.
- * - `"playfair-regular"` — Playfair Regular, a serif typeface with regular weight.
- * - `"playfair-italic"` — Playfair Italic, a serif typeface with italic style.
+ * - `"droid-sans-bold"` — Droid Sans Bold, a clear sans-serif typeface with bold weight.
+ * - `"droid-sans-regular"` — Droid Sans, the same typeface with regular weight.
+ * - `"droid-serif-regular"` — Droid Serif, a serif typeface with regular weight.
+ * - `"droid-serif-bold"` — Droid Serif Bold, the serif typeface with bold weight.
  */
 export type FontFamily =
-  | "aeonik-bold"
-  | "aeonik-medium"
-  | "playfair-regular"
-  | "playfair-italic";
+  | "droid-sans-bold"
+  | "droid-sans-regular"
+  | "droid-serif-regular"
+  | "droid-serif-bold";
 
 /**
  * @public
@@ -101,7 +101,7 @@ export interface TextComponentData extends Component3DData {
   /**
    * Font family to use for rendering the text.
    * See {@link FontFamily} for available options.
-   * Defaults to `"aeonik-bold"`.
+   * Defaults to `"droid-sans-bold"`.
    */
   font?: FontFamily;
 

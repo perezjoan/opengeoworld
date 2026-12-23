@@ -56,10 +56,11 @@ export type DefaultEventMap = {};
  * @public
  */
 export default class Augmented<EventMap extends DefaultEventMap = any> {
-  private _cbs = new Map<string, Listener[]>();
-  private _currentEmit: string | null = null;
-  private _pendingOns: Listener[] = [];
-  private _pendingOffs: Listener[] = [];
+  /**
+   * The lists are never changed, only replaced: an emit that is going on keeps
+   * the one it started with, however deep emits, on() and off() are nested.
+   */
+  private _cbs = new Map<string, readonly Listener[]>();
 
   /** Global event emitter shared across the engine */
   static engineEmitter = new Augmented<EngineEventListeners>({
@@ -81,27 +82,15 @@ export default class Augmented<EventMap extends DefaultEventMap = any> {
   ): void;
   on(type: string, callback: Listener): void;
   on(type: string, callback: Listener): void {
-    if (this._currentEmit === type) {
-      this._pendingOns.push(callback);
-      return;
-    }
-
     if (!validateType(type) || !validateCallback(callback)) {
       return;
     }
 
-    let cbs = this._cbs.get(type);
+    const cbs = this._cbs.get(type) ?? [];
 
-    if (cbs === undefined) {
-      cbs = [];
-      this._cbs.set(type, cbs);
-    }
+    if (cbs.includes(callback)) return;
 
-    if (cbs.indexOf(callback) !== -1) {
-      return;
-    }
-
-    cbs.push(callback);
+    this._cbs.set(type, [...cbs, callback]);
   }
 
   /**
@@ -116,8 +105,9 @@ export default class Augmented<EventMap extends DefaultEventMap = any> {
   once(type: string, callback: Listener): void;
   once(type: string, callback: Listener): void {
     const onceCallback = (...args: unknown[]) => {
-      callback(...args);
+      // first: the callback can emit this event again, or throw
       this.off(type, onceCallback);
+      return callback(...args);
     };
 
     this.on(type, onceCallback);
@@ -134,11 +124,6 @@ export default class Augmented<EventMap extends DefaultEventMap = any> {
   ): void;
   off(type: string, callback: Listener): void;
   off(type: string, callback: Listener): void {
-    if (this._currentEmit === type) {
-      this._pendingOffs.push(callback);
-      return;
-    }
-
     if (!validateType(type) || !validateCallback(callback)) {
       return;
     }
@@ -146,14 +131,7 @@ export default class Augmented<EventMap extends DefaultEventMap = any> {
     const cbs = this._cbs.get(type);
     if (cbs === undefined) return;
 
-    const index = cbs.indexOf(callback);
-    if (index === -1) return;
-
-    if (index === cbs.length - 1) {
-      cbs.length--;
-    } else {
-      spliceOne(cbs, index);
-    }
+    if (cbs.includes(callback)) this._cbs.set(type, cbs.filter((cb) => cb !== callback));
   }
 
   /**
@@ -167,49 +145,27 @@ export default class Augmented<EventMap extends DefaultEventMap = any> {
   ): void;
   emit(type: string, ...args: any[]): void;
   emit(type: string, ...args: any[]): void {
-    try {
-      this._currentEmit = type;
+    const cbs = this._cbs.get(type);
 
-      const cbs = this._cbs.get(type);
+    if (cbs === undefined || cbs.length < 1) return;
 
-      if (cbs === undefined || cbs.length < 1) return;
+    for (let i = 0; i < cbs.length; i++) {
+      try {
+        const res = cbs[i](...args);
 
-      for (let i = 0; i < cbs.length; i++) {
-        try {
-          const cb = cbs[i];
-
-          const res = cb(...args);
-
-          if (
-            res != null &&
-            typeof res === "object" &&
-            "then" in res &&
-            typeof res.then === "function" &&
-            "catch" in res &&
-            typeof res.catch === "function"
-          ) {
-            (res as Promise<unknown>).catch(this._handleRejection);
-          }
-        } catch (error) {
-          console.error("Unhandled Error in event listener", type, error);
-          this._emitError(this._getErrPayload(error));
+        if (
+          res != null &&
+          typeof res === "object" &&
+          "then" in res &&
+          typeof res.then === "function" &&
+          "catch" in res &&
+          typeof res.catch === "function"
+        ) {
+          (res as Promise<unknown>).catch(this._handleRejection);
         }
-      }
-    } finally {
-      this._currentEmit = null;
-
-      if (this._pendingOns.length > 0) {
-        for (let i = 0; i < this._pendingOns.length; i++) {
-          this.on(type, this._pendingOns[i]);
-        }
-        this._pendingOns = [];
-      }
-
-      if (this._pendingOffs.length > 0) {
-        for (let i = 0; i < this._pendingOffs.length; i++) {
-          this.off(type, this._pendingOffs[i]);
-        }
-        this._pendingOffs = [];
+      } catch (error) {
+        console.error("Unhandled Error in event listener", type, error);
+        this._emitError(this._getErrPayload(error));
       }
     }
   }
@@ -360,9 +316,4 @@ function validateCallback(callback: Listener) {
   }
 
   return true;
-}
-
-function spliceOne<T>(list: T[], index: number): void {
-  for (; index + 1 < list.length; index++) list[index] = list[index + 1];
-  list.pop();
 }

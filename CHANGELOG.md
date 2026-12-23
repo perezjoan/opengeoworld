@@ -2,6 +2,13 @@
 
 OpenGeoWorld follows [semantic versioning](https://semver.org). Each version is a git tag (`vX.Y.Z`).
 
+## v1.3.0 (2026-12-23)
+
+**Engine**
+- The world now runs on [Relief.js](https://github.com/perezjoan/reliefjs) instead of a stripped copy of awe. Same look, same controls, same speeds; what is behind walls or too small to see is no longer drawn (about twice the frame rate in midtown Manhattan, 700 m radius, on a desktop graphics card), and the shaders are prepared before the world shows.
+- Added to the engine for OpenGeoWorld: the haze that hides the border of the terrain, and the sun colour, ambient light and tone mapping of the lighting.
+- A long fall is capped at 60 m/s.
+
 ## v1.2.0 (2026-12-16)
 
 People, traffic and the facades of each region of the world. (No v1.1.0 was released.)

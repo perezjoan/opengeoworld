@@ -124,4 +124,29 @@ describe("BrowserInputCapture", () => {
       controlState.dispose();
     }
   });
+
+  it("leaves the keys to a form, and lets go of all when the window loses focus", () => {
+    const keyboardTarget = new MockEventTarget();
+    const win = new MockEventTarget();
+    vi.stubGlobal("window", win);
+    const state = new ControlStateManager({
+      capture: new BrowserInputCapture({ keyboardTarget: keyboardTarget as unknown as EventTarget }),
+    });
+    const down = (code: string) => state.keyboard.isKeyDown(code);
+    try {
+      keyboardTarget.dispatch("keydown", { code: "KeyW", target: { tagName: "INPUT" } });
+      expect(down("KeyW")).toBe(false);
+      keyboardTarget.dispatch("keydown", { code: "KeyW", target: { tagName: "BODY" } });
+      expect(down("KeyW")).toBe(true);
+      // let go while a form has the focus
+      keyboardTarget.dispatch("keyup", { code: "KeyW", target: { tagName: "INPUT" } });
+      expect(down("KeyW")).toBe(false);
+      keyboardTarget.dispatch("keydown", { code: "KeyD", target: null });
+      win.dispatch("blur", {});
+      expect(down("KeyD")).toBe(false);
+    } finally {
+      state.dispose();
+      vi.unstubAllGlobals();
+    }
+  });
 });

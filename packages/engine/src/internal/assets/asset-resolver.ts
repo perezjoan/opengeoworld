@@ -4,9 +4,11 @@ import type {
 } from "../../@types/asset-resolver-config";
 
 /**
- * Default base of the built-in engine assets: the "engine-assets" folder of the site.
- * A host page can point it elsewhere (e.g. a sub-folder) by setting
- * `globalThis.$engineAssetsBase` before the engine loads, or with `engineAssetsBase`.
+ * Where the built-in assets of the engine are served: your own site. The files are in
+ * `packages/engine/assets`; `scripts/copy-engine-assets.mjs` puts them in your public folder.
+ *
+ * To serve them from somewhere else, set `globalThis.$engineAssetsBase` before the engine is
+ * imported (built-in addresses are read at that moment), or `engineAssetsBase` in the options.
  */
 export const DEFAULT_ENGINE_ASSETS_BASE = "/engine-assets";
 
@@ -71,6 +73,9 @@ class AssetResolverImpl {
 
     const ctx: AssetContext = context ?? { type: "other" };
 
+    // Built-in assets named in a scene follow the configured place too
+    url = this.resolveEngineAsset(url);
+
     // 1. If custom resolver is configured, use it
     if (this.config.customResolver) {
       return this.config.customResolver(url, ctx);
@@ -117,8 +122,8 @@ class AssetResolverImpl {
   /**
    * Resolve a built-in engine asset URL.
    *
-   * If `engineAssetsBase` is configured, URLs starting with the default
-   * CDN base will be remapped to the configured base URL.
+   * URLs starting with the default place are moved to `engineAssetsBase` (or
+   * `globalThis.$engineAssetsBase`) when one is set.
    *
    * @param url - The engine asset URL (typically from assets.json)
    * @returns The resolved URL
@@ -128,9 +133,9 @@ class AssetResolverImpl {
       return url;
     }
 
-    // If engineAssetsBase is configured and URL starts with default CDN
-    if (this.config.engineAssetsBase && url.startsWith(DEFAULT_ENGINE_ASSETS_BASE)) {
-      return url.replace(DEFAULT_ENGINE_ASSETS_BASE, this.config.engineAssetsBase);
+    const base = this.config.engineAssetsBase ?? (globalThis as any).$engineAssetsBase;
+    if (base && base !== DEFAULT_ENGINE_ASSETS_BASE && url.startsWith(DEFAULT_ENGINE_ASSETS_BASE + "/")) {
+      return base.replace(/\/$/, "") + url.slice(DEFAULT_ENGINE_ASSETS_BASE.length);
     }
 
     return url;

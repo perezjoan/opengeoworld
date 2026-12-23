@@ -5,7 +5,7 @@ import {
   copyFixture,
   extractLastJson,
   makeTempProjectDir,
-  pepeVrmFixture,
+  avatarFixture,
   publicPathFromUrl,
   runCli,
 } from "./support/cli-test-helpers";
@@ -15,13 +15,13 @@ describe("optimize-vrm CLI", () => {
     const projectDir = makeTempProjectDir();
 
     copyFixture(
-      pepeVrmFixture,
-      path.join(projectDir, "public", "pepe-vrm.glb"),
+      avatarFixture,
+      path.join(projectDir, "public", "avatar.glb"),
     );
 
     const { stdout, exitCode } = runCli([
       "optimize-vrm",
-      "/pepe-vrm.glb",
+      "/avatar.glb",
       `--project-dir=${projectDir}`,
     ]);
 
@@ -31,7 +31,7 @@ describe("optimize-vrm CLI", () => {
       optimizedUrl: string;
     }>(stdout);
 
-    expect(result.optimizedUrl).toBe("/assets/optimized/pepe-vrm_compressed.glb");
+    expect(result.optimizedUrl).toBe("/assets/optimized/avatar_compressed.glb");
     expect(
       fs.existsSync(publicPathFromUrl(projectDir, result.optimizedUrl)),
     ).toBe(true);

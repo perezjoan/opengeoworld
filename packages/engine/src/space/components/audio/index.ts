@@ -1,6 +1,7 @@
 import { AudioComponent } from "./audio-component";
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { AudioLoader } from "./audio-loader";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class AudioComponentFactory extends DefaultComponentFactory<AudioComponent> {
@@ -12,8 +13,7 @@ export class AudioComponentFactory extends DefaultComponentFactory<AudioComponen
   static info = {
     type: "audio",
     title: "Audio",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmbDnBLeDaUUxw25hqq3Q2eLmfr8a2qKuw3snsnLzBMnUt",
+    image: Assets.icons.audio,
     autoPlace: true,
     draggable: true,
     transform: true,

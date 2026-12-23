@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { GrassComponent } from "./grass-component";
 import { GrassFactory } from "../../../internal/grass";
+import { Assets } from "../../../internal/resources/assets";
 
 // import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 // import { PlatformComponent } from "./platformcomponent";
@@ -14,7 +15,7 @@ export class GrassComponentFactory extends DefaultComponentFactory<GrassComponen
         type: "grass",
         title: "Grass",
         draggable: true,
-        image: "https://cyber.mypinata.cloud/ipfs/QmPBH7vfhVDPgRMA9yC4znQ9SKHCEYXb93pZiyQdzMAP2y?filename=iframe.png",
+        image: Assets.icons.grass,
         studioTab: "worldSettings",
     };
 

@@ -6,11 +6,8 @@ import * as THREE from "three";
 
 import mixamoVRMRigMap from '../data/rigmap';
 
-import MixamoRigJSON from "../data/baserig.json";
-
-const objLoader = new THREE.ObjectLoader();
-
-const MIXAMO_SKELETON = objLoader.parse(MixamoRigJSON);
+/** Hips height of the skeleton the clips are written for. */
+const MOTION_HIPS_HEIGHT = 96.7448;
 
 /**
  * Load Mixamo animation, convert for three-vrm use, and return it.
@@ -31,16 +28,12 @@ var loadMixamoAnimation = function (asset, vrm, anim, high = false) {
     const _vec3 = new THREE.Vector3();
 
     // Adjust with reference to hips height.
-    const motionHipsHeight =
-        MIXAMO_SKELETON.getObjectByName("mixamorigHips").getWorldPosition(
-            _vec3,
-        ).y;
     const vrmHipsY = vrm.humanoid
         ?.getNormalizedBoneNode("hips")
         .getWorldPosition(_vec3).y;
     const vrmRootY = vrm.scene.getWorldPosition(_vec3).y;
     const vrmHipsHeight = Math.abs(vrmHipsY - vrmRootY);
-    const hipsPositionScale = vrmHipsHeight / motionHipsHeight;
+    const hipsPositionScale = vrmHipsHeight / MOTION_HIPS_HEIGHT;
 
     clip.tracks.forEach((track) => {
         // Convert each tracks for VRM use, and push to `tracks`

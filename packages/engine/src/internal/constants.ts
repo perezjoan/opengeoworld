@@ -84,7 +84,13 @@ export const STATS = conf.stats;
 
 export const DEBUG_AUDIO = conf.debugaudio == true;
 
-export let DPI = FRONT_END ? Math.min(window.devicePixelRatio, 2) : null;
+// `?dpi=0.75` overrides the render pixel ratio (0.25 - 2) for testing / slow GPUs.
+const DPI_PARAM = Number(conf.dpi);
+export let DPI = FRONT_END
+    ? DPI_PARAM > 0
+        ? Math.min(Math.max(DPI_PARAM, 0.25), 2)
+        : Math.min(window.devicePixelRatio, 2)
+    : null;
 // export let DPI = FRONT_END ? 1 : null;
 
 export let REAL_DPI = DPI;
@@ -100,7 +106,11 @@ export const QUALITIES = {
 } as const;
 
 // export let QUALITY = IS_MOBILE ? QUALITIES.LOW : QUALITIES.HIGH;
-export let QUALITY = QUALITIES.HIGH;
+// `?quality=medium|low` renders at 0.8x / 0.6x resolution (see utils/resizer.js).
+export let QUALITY: (typeof QUALITIES)[keyof typeof QUALITIES] =
+    conf.quality === QUALITIES.MEDIUM || conf.quality === QUALITIES.LOW
+        ? conf.quality
+        : QUALITIES.HIGH;
 
 export const WEB_WORKER_SUPPORT = typeof Worker !== "undefined";
 
@@ -127,6 +137,13 @@ export let BITMAP_SUPPORT =
     !(isFirefox && firefoxVersion < 98);
 
 export let GPU_TIER: TierResult = {} as TierResult;
+
+/** Resolves once GPU_TIER is known: the world loads without waiting for it. */
+export let GPU_TIER_READY: Promise<void> = Promise.resolve();
+
+export const SET_GPU_TIER_READY = function (val: Promise<void>) {
+    GPU_TIER_READY = val;
+};
 
 export let SET_GPU_TIER = function (val: TierResult) {
     console.log("GPU TIER : ", val);
@@ -207,13 +224,87 @@ if (FRONT_END) {
     window.SET_SHADOW_NEEDS_UPDATE = SET_SHADOW_NEEDS_UPDATE;
 }
 
-const MFER_AVATAR_PICTURE = Assets.images.mferAvatarPic;
+// FPS: lights whose shadow map is rendered only on demand (shadow.autoUpdate
+// = false, shadow.needsUpdate = true for one frame). Instanced culling must
+// keep every instance in the buffers only on the frame such a map is redrawn,
+// not on every frame just because renderer.shadowMap.autoUpdate is on.
+export const STATIC_SHADOW_LIGHTS = new Set<any>();
 
-export let DEFAULT_PLAYER_AVATAR_PICTURE = MFER_AVATAR_PICTURE;
+// FPS A/B switches (window.__FPS_FLAGS in the browser console).
+export const FPS_FLAGS = {
+    // skip the water reflection pass when the water plane cannot be seen
+    waterSkip: true,
+    // per-instance frustum culling also while real-time shadows are on
+    instanceCull: true,
+    // per-mesh frustum culling with each mesh's own bounds
+    meshCull: true,
+    // also skip meshes narrower than this many CSS pixels on screen (bounding
+    // sphere diameter, 0 = off). 8 px: only objects you can barely see go.
+    // (The first version used the radius in drawing-buffer pixels at 20,
+    // i.e. objects up to ~40 px wide vanished visibly close to the avatar.)
+    minPixels: 8,
+    // distance culling: hide instanced (static) meshes whose own bounding
+    // sphere is farther than this many metres from the camera (Infinity = off)
+    maxDistance: Infinity,
+    // same for the meshes of animated ("classic", cloned) models. Off by
+    // default: at 60 m the zen-garden yoga people visibly vanished from the
+    // plaza view, for only ~2-4 ms of CPU.
+    animMaxDistance: Infinity,
+    // do not draw what is behind walls (see occlusion/index.js)
+    occlusion: true,
+    // physics: before each step refresh only the bodies (and their parents)
+    // instead of the whole scene; the frame is drawn after its own full
+    // update anyway (see rapier-physics-engine.ts). false = the whole scene
+    // once per frame, on the first step.
+    physicsBodiesOnly: true,
+};
 
-const SUNSHINE_VRM = Assets.vrms.sunshine;
+if (FRONT_END) {
+    // @ts-ignore
+    window.__FPS_FLAGS = FPS_FLAGS;
+}
 
-export let DEFAULT_AVATAR_VRM = SUNSHINE_VRM;
+// FPS: water / reflector meshes. While one of them can render its mirror
+// pass, culling against the main camera is skipped (the mirror camera looks
+// elsewhere and must still see everything), i.e. the old behaviour.
+export const MIRROR_OBJECTS = new Set<any>();
+
+export function IS_MIRROR_PASS_POSSIBLE(): boolean {
+    for (const object of MIRROR_OBJECTS) {
+        if (object.visible == false) continue;
+
+        const e = object.matrixWorld.elements;
+        let finite = true;
+        for (let i = 0; i < 16; i++) {
+            if (!Number.isFinite(e[i])) { finite = false; break; }
+        }
+        if (!finite) continue;
+
+        let root = object;
+        while (root.parent != null) root = root.parent;
+        if (root.isScene) return true;
+    }
+    return false;
+}
+
+export function IS_STATIC_SHADOW_REFRESH_PENDING(): boolean {
+    for (const light of STATIC_SHADOW_LIGHTS) {
+        if (light.castShadow !== true || !light.shadow) continue;
+        if (light.shadow.autoUpdate !== true && light.shadow.needsUpdate !== true) continue;
+
+        // only lights of the rendered scene: three.js never clears
+        // needsUpdate on a light left in a detached (old) space, which would
+        // otherwise keep culling off for good after a space change
+        let root = light;
+        while (root.parent != null) root = root.parent;
+        if (root.isScene) return true;
+    }
+    return false;
+}
+
+export const DEFAULT_PLAYER_AVATAR_PICTURE = Assets.images.avatarPic;
+
+export const DEFAULT_AVATAR_VRM = Assets.vrms.default;
 
 export const LOD_VRM_DISTANCE = 150;
 

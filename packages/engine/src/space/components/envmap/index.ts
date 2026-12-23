@@ -2,6 +2,7 @@ import { COMPONENT_PRIORITY } from "../../abstract/component-factory";
 import { EnvmapComponent } from "./envmap-component";
 import { envmaps } from "./data";
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
+import { Assets } from "../../../internal/resources/assets";
 
 export type { EnvmapComponentData, EnvmapOptions } from "./envmap-data";
 
@@ -14,7 +15,7 @@ export class EnvmapComponentFactory extends DefaultComponentFactory<EnvmapCompon
     static info = {
         type: "envmap",
         title: "Envmap",
-        image: "https://cyber.mypinata.cloud/ipfs/QmNtLjmgPjgEXcoEAzyxGv5qH6K6Q38EMDGceR5PTT91HN?filename=envmap.png",
+        image: Assets.icons.envmap,
         description: "Simulates realistic backgrounds and surroundings",
         tipNeeded: true,
         singleton: true,

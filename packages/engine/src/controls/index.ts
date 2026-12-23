@@ -83,6 +83,12 @@ export type {
   AnyCameraRigState,
 } from "./camera-rigs";
 
+// Drone: fly instead of walking
+export { DroneFlight } from "./drone/drone-flight";
+export type { DroneFlightConfig, DroneFlightInput } from "./drone/drone-flight";
+export { createDroneModel } from "./drone/drone-model";
+export type { DroneModel } from "./drone/drone-model";
+
 // State management
 export { State, derived, createCounter, createHealthState } from "./state";
 export type { StateListener } from "./state";

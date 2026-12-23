@@ -1,5 +1,6 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { DustComponent } from "./dust-component";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class DustComponentFactory extends DefaultComponentFactory<DustComponent> {
@@ -9,8 +10,7 @@ export class DustComponentFactory extends DefaultComponentFactory<DustComponent>
   static info = {
     type: "dust",
     title: "Dust",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmWH25ux4LFXSNiBT6n4tmRWr1ciVLUYR7stCPw51SBvEz",
+    image: Assets.icons.dust,
   };
 
   static {

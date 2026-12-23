@@ -1,5 +1,6 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { VRMAnimsComponent } from "./vrm-anims-component";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class VRMAnimsComponentFactory extends DefaultComponentFactory<VRMAnimsComponent> {
@@ -10,7 +11,7 @@ export class VRMAnimsComponentFactory extends DefaultComponentFactory<VRMAnimsCo
     static info = {
         type: "vrm-anims",
         title: "Avatar animations",
-        image: "https://cyber.mypinata.cloud/ipfs/QmNz4BsKXy37omp8tpvmdZFANsw5d98K3S5nes16HHkYi5?filename=avatar-animation.png",
+        image: Assets.icons["vrm-anims"],
         help: {
             desc: "A tool to customize avatar animations",
         },

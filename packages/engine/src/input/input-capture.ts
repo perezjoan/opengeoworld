@@ -13,7 +13,7 @@ export interface BrowserInputCaptureOptions {
   target?: EventTarget | null | (() => EventTarget | null);
   /** Keyboard target. Defaults to `window` when available. */
   keyboardTarget?: EventTarget | null | (() => EventTarget | null);
-  /** Optional key-event filter. Defaults to accepting all keyboard events. */
+  /** Optional key-event filter. Defaults to all keys, except those typed in a form field. */
   canHandleKeyEvent?: (event: KeyboardEvent) => boolean;
   /** Prevent default browser touch handling when capturing touch input. */
   preventTouchDefaults?: boolean;
@@ -33,6 +33,13 @@ function getDefaultKeyboardTarget(): EventTarget | null {
     return window;
   }
   return null;
+}
+
+/** Typing in a form of the page is not playing. */
+function isFormField(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null;
+  if (!element?.tagName) return false;
+  return /^(INPUT|SELECT|TEXTAREA)$/.test(element.tagName) || element.isContentEditable === true;
 }
 
 /**
@@ -56,7 +63,7 @@ export class BrowserInputCapture implements ControlStateCaptureBackend {
   constructor(options: BrowserInputCaptureOptions = {}) {
     this._target = options.target;
     this._keyboardTarget = options.keyboardTarget;
-    this._canHandleKeyEvent = options.canHandleKeyEvent ?? (() => true);
+    this._canHandleKeyEvent = options.canHandleKeyEvent ?? ((event) => !isFormField(event.target));
     this._preventTouchDefaults = options.preventTouchDefaults ?? false;
   }
 
@@ -86,6 +93,8 @@ export class BrowserInputCapture implements ControlStateCaptureBackend {
     this._pointerTarget?.addEventListener("touchcancel", this._onTouchCancel);
 
     this._resolvedMouseUpTarget?.addEventListener("mouseup", this._onMouseUp);
+    this._resolvedMouseUpTarget?.addEventListener("blur", this._releaseAll);
+    globalThis.document?.addEventListener?.("visibilitychange", this._onVisibility);
   }
 
   detach(): void {
@@ -102,6 +111,8 @@ export class BrowserInputCapture implements ControlStateCaptureBackend {
     this._pointerTarget?.removeEventListener("touchcancel", this._onTouchCancel);
 
     this._resolvedMouseUpTarget?.removeEventListener("mouseup", this._onMouseUp);
+    this._resolvedMouseUpTarget?.removeEventListener("blur", this._releaseAll);
+    globalThis.document?.removeEventListener?.("visibilitychange", this._onVisibility);
 
     this._pointerTarget = null;
     this._resolvedKeyboardTarget = null;
@@ -142,13 +153,22 @@ export class BrowserInputCapture implements ControlStateCaptureBackend {
     });
   }
 
+  /** Another window took over: it gets the key-up events, so let go of everything here. */
+  private _releaseAll = (): void => {
+    this._state?.reset();
+  };
+
+  private _onVisibility = (): void => {
+    if (globalThis.document?.hidden) this._releaseAll();
+  };
+
   private _onKeyDown = (event: KeyboardEvent): void => {
     if (!this._canHandleKeyEvent(event)) return;
     this._state?.keyboard.pressKey(event.code);
   };
 
+  // Always: a key can be pressed in the game and let go in a form.
   private _onKeyUp = (event: KeyboardEvent): void => {
-    if (!this._canHandleKeyEvent(event)) return;
     this._state?.keyboard.releaseKey(event.code);
   };
 

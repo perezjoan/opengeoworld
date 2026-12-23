@@ -23,8 +23,8 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "@opengeoworld/engine": ["../../packages/engine/src/index.ts"],
-      "@opengeoworld/engine/*": ["../../packages/engine/src/*"]
+      "@reliefjs/engine": ["../../packages/engine/src/index.ts"],
+      "@reliefjs/engine/*": ["../../packages/engine/src/*"]
     }
   },
   "include": [

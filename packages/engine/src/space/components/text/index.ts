@@ -2,6 +2,7 @@ import { DefaultComponentFactory } from "../../abstract/default-component-factor
 import { TextComponent } from "./text-component";
 
 import FontMeshFactory from "../../../internal/font";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class TextComponentFactory extends DefaultComponentFactory<TextComponent> {
@@ -12,7 +13,7 @@ export class TextComponentFactory extends DefaultComponentFactory<TextComponent>
     static info = {
         type: "text",
         title: "Text",
-        image: "https://cyber.mypinata.cloud/ipfs/QmRpqVn3VWewraxYCEUfYKqQ8tyz8C1txLx8vEp3myJRRg?filename=text.png",
+        image: Assets.icons.text,
         draggable: true,
         transform: true,
         is2D: true,
@@ -37,7 +38,7 @@ export class TextComponentFactory extends DefaultComponentFactory<TextComponent>
             rotation: { x: 0, y: 0, z: 0 },
             scale: { x: 1, y: 1, z: 1 },
             align: "left",
-            font: "aeonik-bold",
+            font: "droid-sans-bold",
             lineHeight: 60,
             textColor: "#ffffff",
             textTransform: "none",

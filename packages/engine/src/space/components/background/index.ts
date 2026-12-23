@@ -1,6 +1,7 @@
 import { BackgroundComponent } from "./background-component";
 import { presetImages } from "./data";
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class BackgroundComponentFactory extends DefaultComponentFactory<BackgroundComponent> {
@@ -11,8 +12,7 @@ export class BackgroundComponentFactory extends DefaultComponentFactory<Backgrou
   static info = {
     type: "background",
     title: "Sky",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmZQy9vvsE1AQCVc1dUd5DgW69qpekMJt7Go1uN1gY85Yi?filename=sky.png",
+    image: Assets.icons.background,
     help: {
       desc: "Set the Background as one of our presets or upload your own.",
     },

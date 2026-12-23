@@ -167,13 +167,6 @@ export default class THREEFBOHelper {
 
         head.appendChild(style);
 
-        const ss = document.createElement("link");
-        ss.type = "text/css";
-        ss.rel = "stylesheet";
-        ss.href = "https://fonts.googleapis.com/css?family=Roboto+Mono";
-
-        head.appendChild(ss);
-
         this.grid.addEventListener("wheel", (e) => {
             var direction = e.deltaY < 0 ? 1 : -1;
 

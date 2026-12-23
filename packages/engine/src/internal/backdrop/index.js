@@ -48,7 +48,6 @@ class BackDropFactory {
             //console.log( camera.position )
         }
 
-        console.log( mesh )
 
         mesh.name = "BACKGROUND";
 

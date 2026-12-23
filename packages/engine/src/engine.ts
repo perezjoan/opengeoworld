@@ -79,12 +79,12 @@ export class Engine {
     return this._world?.showIntro?.() ?? Promise.resolve();
   }
 
-  hideIntro() {
+  hideIntro(opts?: { waitForFade?: boolean }) {
     if (this._runtime !== "web") {
       return Promise.resolve();
     }
 
-    return this._world?.hideIntro?.() ?? Promise.resolve();
+    return this._world?.hideIntro?.(opts) ?? Promise.resolve();
   }
 
   setEditMode(val: boolean) {
@@ -167,6 +167,9 @@ export class Engine {
    * ```
    */
   async createSpace(opts: EnterSpaceOpts): Promise<CreateSpaceResult> {
+    // The space before this one may still be on its way out
+    await this._leaving;
+
     if (this._sessionState !== "void") {
       throw new Error("Destroy the current space before creating a new one.");
     }
@@ -176,13 +179,24 @@ export class Engine {
     opts.runtime ??= "web";
     opts.mode ??= "game";
 
-    const isEditMode = opts.mode === "edit";
-    const runtime = opts.runtime;
-
     const abort = (this._currentAbort = new AbortController());
     const signal = abort.signal;
 
     this._sessionState = "loading";
+
+    try {
+      return await this._loadSpace(opts, abort);
+    } catch (err) {
+      // Leave nothing half built behind: the next world has to be able to start.
+      if (abort === this._currentAbort && !signal.aborted) await this._cleanUp();
+      throw err;
+    }
+  }
+
+  private async _loadSpace(opts: EnterSpaceOpts, abort: AbortController): Promise<CreateSpaceResult> {
+    const { signal } = abort;
+    const { runtime } = opts;
+    const isEditMode = opts.mode === "edit";
 
     // Configure asset resolver before loading any assets
     if (opts.assets) {
@@ -224,6 +238,11 @@ export class Engine {
       externalApi: opts.externalApi ?? {},
       loadOpts: {},
       hot: opts.hot,
+      chunked: opts.chunked,
+      chunkOpts: {
+        ...opts.chunkOpts,
+        prepare: (component) => this._world?.prepareObject?.(component),
+      },
       runtime,
     });
 
@@ -245,10 +264,10 @@ export class Engine {
     // Track whether reveal has been called
     let revealed = false;
 
-    const reveal = async (): Promise<void> => {
+    const reveal = async (revealOpts?: { waitForFade?: boolean }): Promise<void> => {
       if (revealed) return;
       revealed = true;
-      await this.hideIntro();
+      await this.hideIntro(revealOpts);
     };
 
     return { space, reveal };
@@ -271,6 +290,12 @@ export class Engine {
       return;
     }
 
+    await (this._leaving = this._cleanUp());
+  };
+
+  private _leaving: Promise<void> = Promise.resolve();
+
+  private async _cleanUp(): Promise<void> {
     this._currentAbort?.abort();
     this._currentAbort = null;
 
@@ -291,7 +316,7 @@ export class Engine {
     this._onSpaceCleanup();
 
     this._sessionState = "void";
-  };
+  }
 
   private static instance: Engine = null;
 

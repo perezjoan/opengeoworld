@@ -102,6 +102,25 @@ describe("Augmented tests", () => {
         expect(counter.count).toBe(1);
     });
 
+    it("keeps nested emits, once() and off() apart", () => {
+        const calls: string[] = [];
+        const first = () => {
+            calls.push("first");
+            emitter.emit("other");
+            emitter.off("test", first);
+        };
+        emitter.on("test", first);
+        emitter.once("test", () => {
+            calls.push("once");
+            if (calls.length < 5) emitter.emit("test");
+        });
+        emitter.on("test", () => calls.push("last"));
+        emitter.emit("test");
+        expect(calls).toEqual(["first", "once", "last", "last"]);
+        emitter.emit("test");
+        expect(calls.filter((c) => c !== "last")).toEqual(["first", "once"]);
+    });
+
     it("should handle concurrent on/off calls during emit after by postponing until after current emit", () => {
         //
         let counter1 = createCounter();

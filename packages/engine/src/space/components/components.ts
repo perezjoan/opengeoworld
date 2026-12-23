@@ -37,6 +37,18 @@ import type { ParticlesComponent } from "./particles/particles-component";
 import type { QuarksComponent } from "./quarks/quarks-component";
 import type { NavmeshComponent } from "./navmesh/navmesh-component";
 import type { ObjectComponent } from "./object/object-component";
+import type { PortalComponent } from "./portal/portal-component";
+import type { TokenGateComponent } from "./token-gate/token-gate-component";
+import type { ChatZoneComponent } from "./chat-zone/chat-zone-component";
+import type { LiftComponent } from "./lift/lift-component";
+import type { MusicZoneComponent } from "./music-zone/music-zone-component";
+import type { GeoReferenceComponent } from "./geo-reference/geo-reference-component";
+import type { DataLayerComponent } from "./data-layer/data-layer-component";
+import type { SunComponent } from "./sun/sun-component";
+import type { StreetLifeComponent } from "./street-life/street-life-component";
+import type { SeatComponent } from "./seat/seat-component";
+import type { GravityZoneComponent } from "./gravity-zone/gravity-zone-component";
+import type { VideoScreenComponent } from "./video-screen/video-screen-component";
 
 /**
  * @public
@@ -79,6 +91,18 @@ export type ComponentTypeMap = {
   quarks: QuarksComponent;
   navmesh: NavmeshComponent;
   object: ObjectComponent;
+  portal: PortalComponent;
+  "token-gate": TokenGateComponent;
+  "chat-zone": ChatZoneComponent;
+  lift: LiftComponent;
+  "music-zone": MusicZoneComponent;
+  seat: SeatComponent;
+  "geo-reference": GeoReferenceComponent;
+  "data-layer": DataLayerComponent;
+  sun: SunComponent;
+  "street-life": StreetLifeComponent;
+  "gravity-zone": GravityZoneComponent;
+  "video-screen": VideoScreenComponent;
 };
 
 export type CType = keyof ComponentTypeMap;

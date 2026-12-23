@@ -6,7 +6,7 @@
 //   - sun: one static shadow map covering the whole place (rendered once, not every frame), with
 //     the sun in the south (north in the southern hemisphere), like the shadows in the aerial photos.
 
-import type { Space } from "@opengeoworld/engine";
+import type { Space } from "@reliefjs/engine";
 import type { PlaceMeta } from "@/lib/place";
 
 /** Half size of the terrain square the web app builds (apps/web/src/mesh.js terrainHalfSize). */

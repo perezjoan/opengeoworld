@@ -19,7 +19,7 @@ import InstancedGeometry from "../../pipeline/instanced-geometry";
 
 import InstancedModelWrapper from "./instanced-wrapper";
 
-import ClassicWrapper from "./classic-wrapper";
+import ClassicWrapper, { singlePassDoubleSided } from "./classic-wrapper";
 
 import { disposeThreeResources } from "../../utils/dispose";
 
@@ -90,6 +90,9 @@ export class ModelFactory {
       });
 
       this.detectTransparency(res, data);
+
+      // Instanced (non-animated) models too; see singlePassDoubleSided.
+      singlePassDoubleSided(res.scene);
 
       pluginString = this.getPluginString(data);
 
@@ -570,16 +573,20 @@ export class ModelFactory {
   }
 
   cloneAnimations(sourceAnimations) {
-    const clonedAnimations = [];
-
-    sourceAnimations.forEach((sourceClip) => {
-      const clonedClip = AnimationClip.parse(
-        JSON.parse(JSON.stringify(sourceClip.toJSON())),
+    // Playing a clip never changes its tracks, so the copies share them. (They
+    // used to be written to JSON and read back: over a second while loading.)
+    return sourceAnimations.map((source) => {
+      const clip = new AnimationClip(
+        source.name,
+        source.duration,
+        source.tracks.slice(),
+        source.blendMode,
       );
-      clonedAnimations.push(clonedClip);
-    });
 
-    return clonedAnimations;
+      clip.uuid = source.uuid;
+
+      return clip;
+    });
   }
 
   upgradeObject(object, data = {}) {
@@ -600,7 +607,21 @@ export class ModelFactory {
     while (i < meshesToReplace.length) {
       const torp = meshesToReplace[i];
 
-      torp.material.transparent = true;
+      // FPS: only blend what needs it. Forcing every classic
+      // (animated) mesh transparent puts it in the sorted transparent list.
+      // ClassicWrapper.opacity turns transparency on when a fade needs it.
+      const torpMats = Array.isArray(torp.material)
+        ? torp.material
+        : [torp.material];
+      for (const m of torpMats) {
+        if (m._originalTransparent == null) {
+          m._originalTransparent = m.transparent === true;
+        }
+        m.transparent =
+          m._originalTransparent ||
+          data.useTransparency === true ||
+          (data.opacity ?? 1) < 1;
+      }
 
       if (torp.isMesh) {
         let newMesh;
@@ -726,7 +747,7 @@ export class ModelFactory {
 
       wrapper.parent.remove(wrapper);
 
-      wrapper.stop();
+      wrapper.stopAllAnimations({});
 
       this.classics[namePlugin].content.splice(index, 1);
 

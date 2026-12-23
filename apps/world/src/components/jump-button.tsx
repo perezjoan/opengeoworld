@@ -1,6 +1,6 @@
 "use client";
 
-import { sharedControlState } from "@opengeoworld/engine/input";
+import { sharedControlState } from "@reliefjs/engine/input";
 import { useEffect, useState } from "react";
 import { useStore } from "@/hooks/use-store";
 import { gameStore } from "@/lib/game-store";

@@ -1,5 +1,6 @@
 import { LightingComponent } from "./lighting-component";
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
+import { Assets } from "../../../internal/resources/assets";
 
 export type { LightingComponentData } from "./lighting-data";
 
@@ -11,8 +12,7 @@ export class LightingComponentFactory extends DefaultComponentFactory<LightingCo
   static info = {
     type: "lighting",
     title: "Lighting",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmS5LxCrxXFhbCzi9Ena9fKHTjV18mri9TJ81NZrg3MMvv?filename=lighting.png",
+    image: Assets.icons.lighting,
     help: {
       desc: "Adjust the light to change shadows in your world",
     },

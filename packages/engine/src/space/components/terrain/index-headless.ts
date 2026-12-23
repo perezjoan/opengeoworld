@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { TerrainComponentHeadless } from "./terrain-component-headless";
 import { MODES, SHADERS, presetImages, TERRAIN_SHAPES } from "./data";
+import { Assets } from "../../../internal/resources/assets";
 
 /**
  * @internal
@@ -13,7 +14,7 @@ export class TerrainComponentFactoryHeadless extends DefaultComponentFactory<Ter
     static info = {
         type: "terrain",
         title: "Terrain",
-        image: "https://cyber.mypinata.cloud/ipfs/QmSVtTTDF6vAZazNEDy68QKhbiPW2vFWE9qa4bUJZHsQZb?filename=terrain.png",
+        image: Assets.icons.terrain,
         help: {
             desc: "Build a terrain",
         },

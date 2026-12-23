@@ -7,16 +7,16 @@ import {
   makeTempProjectDir,
   publicPathFromUrl,
   runCli,
-  soccerFieldFixture,
+  modelFixture,
 } from "./support/cli-test-helpers";
 
 describe("add-model CLI", () => {
   it("adds a model, optimizes it, and updates the uploaded-assets manifest", () => {
     const projectDir = makeTempProjectDir();
-    const relativeSourcePath = path.join("models", "soccer-field.glb");
+    const relativeSourcePath = path.join("models", "drink-machine.glb");
 
     copyFixture(
-      soccerFieldFixture,
+      modelFixture,
       path.join(projectDir, relativeSourcePath),
     );
 
@@ -39,7 +39,7 @@ describe("add-model CLI", () => {
       mimeType: string;
     }>(stdout);
 
-    expect(result.name).toBe("soccer-field.glb");
+    expect(result.name).toBe("drink-machine.glb");
     expect(result.mimeType).toBe("model/gltf-binary");
     expect(fs.existsSync(publicPathFromUrl(projectDir, result.url))).toBe(true);
     expect(
@@ -70,10 +70,10 @@ describe("add-model CLI", () => {
 
   it("honors the --name override", () => {
     const projectDir = makeTempProjectDir();
-    const relativeSourcePath = path.join("models", "soccer-field.glb");
+    const relativeSourcePath = path.join("models", "drink-machine.glb");
 
     copyFixture(
-      soccerFieldFixture,
+      modelFixture,
       path.join(projectDir, relativeSourcePath),
     );
 

@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { CameraComponent } from "./camera-component";
 import { CameraFactory } from "../../../internal/camera";
+import { Assets } from "../../../internal/resources/assets";
 
 // import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 // import { PlatformComponent } from "./platformcomponent";
@@ -13,7 +14,7 @@ export class CameraComponentFactory extends DefaultComponentFactory<CameraCompon
     static info = {
         type: "camera",
         title: "Camera",
-        image: "https://cyber.mypinata.cloud/ipfs/QmSTnsJqN5NdX3UBic6mGeubtkEEnTeNhauVtfqUWUyYh4?filename=camera.png",
+        image: Assets.icons.camera,
         studioTab: "worldSettings",
         description: "Fixed-position or spline-following camera",
         tipNeeded: true,

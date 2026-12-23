@@ -245,7 +245,7 @@ export class VRMFactory extends Group {
 
     if (opts.awaitAvatarLoading != true) {
       setTimeout(() => {
-        this.updateVRM(wrapper, url, opts);
+        this.updateVRM(wrapper, url, opts).catch((e) => console.error("Avatar not loaded:", url, e));
       }, opts.awaitLoaderThrottle);
     }
 
@@ -262,29 +262,25 @@ export class VRMFactory extends Group {
     return wrapper;
   }
 
-  updateVRM(wrapper, url, data = {}) {
-    return new Promise((resolve, reject) => {
-      if (wrapper != null) {
-        this.load(url, data).then((res) => {
-          if (data.useCpuAnimation == true) {
-            wrapper.updateVRM(res);
-          } else {
-            const c = url + this.getPluginString(data);
-            const cachedMesh = this.VRMBakedMeshes[c];
-            if (cachedMesh) {
-              wrapper.updateVRM(cachedMesh);
-            }
-          }
+  async updateVRM(wrapper, url, data = {}) {
+    if (wrapper == null) return;
 
-          // reset LOD then reset quality in case it is in LOD
-          wrapper.isLOD = false;
+    const res = await this.load(url, data);
 
-          this.setWrapperQuality(wrapper);
-
-          resolve();
-        });
+    if (data.useCpuAnimation == true) {
+      wrapper.updateVRM(res);
+    } else {
+      const c = url + this.getPluginString(data);
+      const cachedMesh = this.VRMBakedMeshes[c];
+      if (cachedMesh) {
+        wrapper.updateVRM(cachedMesh);
       }
-    });
+    }
+
+    // reset LOD then reset quality in case it is in LOD
+    wrapper.isLOD = false;
+
+    this.setWrapperQuality(wrapper);
   }
 
   setAtlas(atlas) {
@@ -773,7 +769,6 @@ export class VRMFactory extends Group {
       while (c < this.VRMBakedMeshes[key].children.length) {
         const child = this.VRMBakedMeshes[key].children[c];
 
-        console.log("dispose..", this.VRMBakedMeshes[key].children[c]);
 
         DisposePipelinesMeshes(child);
 

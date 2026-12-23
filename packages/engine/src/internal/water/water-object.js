@@ -12,7 +12,7 @@ import {
   ShaderMaterial,
 } from "three";
 
-import { FBO_DEBUG } from "../constants";
+import { FBO_DEBUG, FPS_FLAGS, MIRROR_OBJECTS } from "../constants";
 import emitter from "../engine-emitter";
 import { EngineEvents } from "../engine-events";
 import Shared from "../utils/globals/shared";
@@ -290,8 +290,22 @@ export default class Water extends PipeLineMesh {
 
     this.renderTarget = renderTarget;
 
+    MIRROR_OBJECTS.add(this);
+
     scope.onBeforeRender = function (renderer, scene, camera) {
       const currentShadowAutoUpdate = renderer.shadowMap.autoUpdate;
+
+      // FPS: a water plane with a broken transform (e.g. data.scale without
+      // "y" -> NaN in matrixWorld) rasterises no pixels, but three.js cannot
+      // frustum-cull a NaN bounding sphere, so this callback ran every frame
+      // and re-rendered the WHOLE scene into the reflection target for
+      // nothing (one large world: +3,000 draw calls / +2.6 M triangles per frame).
+      if (FPS_FLAGS.waterSkip) {
+        const me = scope.matrixWorld.elements;
+        for (let i = 0; i < 16; i++) {
+          if (!Number.isFinite(me[i])) return;
+        }
+      }
 
       // if( currentShadowAutoUpdate == true ) {
 
@@ -309,7 +323,12 @@ export default class Water extends PipeLineMesh {
       normal.applyMatrix4(rotationMatrix);
       view.subVectors(mirrorWorldPosition, cameraWorldPosition); // Avoid rendering when mirror is facing away
 
-      if (view.dot(normal) > 0) return;
+      // `!(<= 0)` also bails out on NaN. A water whose transform is not finite
+      // (e.g. data.scale given as {x, z} only -> component scale.y undefined)
+      // is never frustum-culled (NaN bounds) and draws nothing itself, but its
+      // mirror camera gets a NaN frustum too, so the reflection pass re-drew
+      // EVERY mesh in the scene each frame (one large world: ~3,000 draws, ~65 ms CPU).
+      if (!(view.dot(normal) <= 0)) return;
       view.reflect(normal).negate();
       view.add(mirrorWorldPosition);
       rotationMatrix.extractRotation(camera.matrixWorld);
@@ -444,6 +463,8 @@ export default class Water extends PipeLineMesh {
 
   dispose() {
     super.dispose();
+
+    MIRROR_OBJECTS.delete(this);
 
     if (FBO_DEBUG) {
       FBOHelper.detach(this.renderTarget);

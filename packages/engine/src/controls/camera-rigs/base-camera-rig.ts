@@ -8,6 +8,7 @@ import {
   PORTRAIT,
   CANVAS,
 } from "../../internal/constants";
+import { requestPointerLockSafe } from "../../internal/pointer-lock";
 
 // Re-export constants for use in specialized rigs
 export { IS_MOBILE, IS_TOUCH, ORIENTATION, PORTRAIT };
@@ -206,7 +207,7 @@ export abstract class BaseCameraRig {
   /** Request pointer lock */
   requestPointerLock(): void {
     if (this._usePointerLock && this._canvas) {
-      this._canvas.requestPointerLock();
+      requestPointerLockSafe(this._canvas);
     }
   }
 
@@ -261,7 +262,7 @@ export abstract class BaseCameraRig {
 
   protected _onCanvasClick = (): void => {
     if (this._active && this._usePointerLock && this._canvas) {
-      this._canvas.requestPointerLock();
+      requestPointerLockSafe(this._canvas);
     }
   };
 }

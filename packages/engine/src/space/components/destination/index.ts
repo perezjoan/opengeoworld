@@ -1,5 +1,6 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { DestinationComponent } from "./destination-component";
+import { Assets } from "../../../internal/resources/assets";
 
 export type { DestinationComponentData } from "./destination-data";
 
@@ -11,8 +12,7 @@ export class DestinationComponentFactory extends DefaultComponentFactory<Destina
   static info = {
     type: "destination",
     title: "Exhibition",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmPYmyzsMZdiYFVVLAAgoUTH3E5epD6pvaMtHa6ezmqfNu",
+    image: Assets.icons.destination,
     singleton: true,
     hidden: false,
   };

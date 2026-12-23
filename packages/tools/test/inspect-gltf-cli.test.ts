@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   extractLastJson,
   runCli,
-  soccerFieldFixture,
+  modelFixture,
 } from "./support/cli-test-helpers";
 
 describe("inspect-gltf CLI", () => {
   it("inspects a glb fixture", () => {
     const { stdout, exitCode } = runCli([
       "inspect-gltf",
-      soccerFieldFixture,
+      modelFixture,
     ]);
 
     expect(exitCode).toBe(0);
@@ -21,13 +21,13 @@ describe("inspect-gltf CLI", () => {
       skeleton: unknown;
     }>(stdout);
 
-    expect(result.file.path).toBe(soccerFieldFixture);
+    expect(result.file.path).toBe(modelFixture);
     expect(result.file.size).toBeGreaterThan(0);
     expect(result.meshes.length).toBeGreaterThan(0);
-    expect(result.meshes.some((mesh) => mesh.name === "Soccer_Field_0")).toBe(
+    expect(result.meshes.some((mesh) => mesh.name === "drink-machine")).toBe(
       true,
     );
-    expect(result.materials.some((material) => material.name === "Green")).toBe(
+    expect(result.materials.some((material) => material.name === "drink-machine")).toBe(
       true,
     );
     expect(result.skeleton).toBeNull();

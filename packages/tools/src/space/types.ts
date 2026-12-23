@@ -1,6 +1,6 @@
-import type { ComponentData, Game } from "@opengeoworld/engine";
-import type { EngineHeadless } from "@opengeoworld/engine/headless";
-import type { Space } from "@opengeoworld/engine/space";
+import type { ComponentData, Game } from "@reliefjs/engine";
+import type { EngineHeadless } from "@reliefjs/engine/headless";
+import type { Space } from "@reliefjs/engine/space";
 
 export type SpaceSnapshot<
   TComponent extends ComponentData = ComponentData,

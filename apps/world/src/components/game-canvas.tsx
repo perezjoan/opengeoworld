@@ -1,4 +1,4 @@
-import { Engine } from "@opengeoworld/engine";
+import { Engine } from "@reliefjs/engine";
 import { useEffect, useRef } from "react";
 
 export function GameCanvas() {

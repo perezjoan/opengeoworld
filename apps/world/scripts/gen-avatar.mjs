@@ -3,15 +3,15 @@
 //
 //   node apps/world/scripts/gen-avatar.mjs
 //
-// Output: apps/world/public/engine-assets/vrms/human.vrm (+ human-lod.vrm, same file for now)
+// Output: apps/world/public/assets/avatar/human.vrm (the far-away version is the engine's own)
 //
 // Frame (VRM 1.0): metres, Y up, the model faces +Z, the character's left is +X, T-pose,
 // every bone with identity rotation (only translations).
-import { mkdirSync, writeFileSync, copyFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
-const OUT = fileURLToPath(new URL('../public/engine-assets/vrms/', import.meta.url));
+const OUT = fileURLToPath(new URL('../public/assets/avatar/', import.meta.url));
 
 // ---------------------------------------------------------------- skeleton (world positions, T-pose)
 const B = {}; // name -> { parent, pos:[x,y,z] }
@@ -356,5 +356,4 @@ const glb = Buffer.concat([header, chunk(json, 0x4e4f534a), chunk(binPadded, 0x0
 
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, 'human.vrm'), glb);
-copyFileSync(join(OUT, 'human.vrm'), join(OUT, 'human-lod.vrm'));
 console.log(`human.vrm: ${triCount} triangles, ${primitives.length} materials, ${BONES.length} bones, ${(glb.length / 1024).toFixed(0)} KB`);

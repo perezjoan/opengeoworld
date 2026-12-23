@@ -10,6 +10,7 @@ import { EngineEvents } from "../../internal/engine-events";
 import { getRapier } from "./utils/get-rapier";
 import { GROUPS, RIGIDBODY_TYPES } from "./constants";
 import Scene from "../../internal/scene";
+import { FPS_FLAGS } from "../../internal/constants";
 import type {
   World,
   EventQueue,
@@ -184,15 +185,29 @@ export default class RapierPhysicsEngine implements PhysicsEngine {
     return this.__frame;
   }
 
+  /**
+   * FPS: the whole scene's matrices are brought up to date once per frame, on
+   * the first physics step. A slow frame runs several steps in a row; between
+   * them only the bodies can have moved, so the later steps refresh just the
+   * bodies (and their parents) instead of the whole scene again.
+   */
+  private _sceneMatricesFresh = false;
+
   private _syncFromTransform(bodies: RapierRigidBody[]) {
     //
-    Scene.updateMatrixWorld();
+    const full = !this._sceneMatricesFresh && !FPS_FLAGS.physicsBodiesOnly;
+
+    if (full) {
+      Scene.updateMatrixWorld();
+      this._sceneMatricesFresh = true;
+    }
 
     for (let i = 0, l = bodies.length; i < l; i++) {
       //
       const body = bodies[i];
       if (body._wasDisposed) continue;
       if (!body._autoSyncTransform) continue;
+      if (!full) body.component._updateOwnMatrixWorld();
       body._syncFromTransform();
     }
   }
@@ -362,6 +377,7 @@ export default class RapierPhysicsEngine implements PhysicsEngine {
     }
 
     this._accumulatedTime += dt;
+    this._sceneMatricesFresh = false;
     let bodies = this._rigidBodies;
 
     // Calculate iteration count before the fixed-step loop

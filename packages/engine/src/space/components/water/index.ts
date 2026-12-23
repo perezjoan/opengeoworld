@@ -1,5 +1,6 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { WaterComponent } from "./water-component";
+import { Assets } from "../../../internal/resources/assets";
 
 /**
  * @internal
@@ -12,7 +13,7 @@ export class WaterComponentFactory extends DefaultComponentFactory<WaterComponen
     static info = {
         type: "water",
         title: "Water",
-        image: "https://cyber.mypinata.cloud/ipfs/QmY6NtjH9oj1sJ8rSdzSDVH4R2ymadg7MLqbGrvAMbZuLa?filename=water.png",
+        image: Assets.icons.water,
         singleton: true,
         disableLock: true,
     };

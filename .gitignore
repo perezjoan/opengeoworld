@@ -24,5 +24,8 @@ next-env.d.ts
 npm-debug.log*
 logs/
 
+# the engine's built-in files, copied from packages/engine/assets before every dev and build
+apps/world/public/engine-assets/
+
 # static export of the world app (assembled into dist/ by `pnpm build`)
 apps/world/out/

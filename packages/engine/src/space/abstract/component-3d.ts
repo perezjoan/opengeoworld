@@ -712,6 +712,28 @@ export class Component3D<
     }
   }
 
+  /**
+   * @internal
+   *
+   * Like updateMatrixWorld, for this object alone: its parents first, not its
+   * children. Used between physics steps, where only the bodies move.
+   */
+  _updateOwnMatrixWorld() {
+    //
+    this.updateWorldMatrix(true, false);
+
+    if (!this.matrixWorld.equals(this._prevMatrix)) {
+      //
+      this._prevMatrix.copy(this.matrixWorld);
+
+      this._needsDecompose = true;
+
+      this._needsInv = true;
+
+      this.emit(EVENTS.MATRIX_CHANGED, this);
+    }
+  }
+
   private _isParentIdentity() {
     //
     return (

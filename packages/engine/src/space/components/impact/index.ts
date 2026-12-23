@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { ImpactComponent } from "./impact-component";
 import { ImpactFactory } from "../../../internal/impact";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class ImpactComponentFactory extends DefaultComponentFactory<ImpactComponent> {
@@ -12,8 +13,7 @@ export class ImpactComponentFactory extends DefaultComponentFactory<ImpactCompon
   static info = {
     type: "impact",
     title: "Impact",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmeHbpcFbaNChzbYFY8xvJRETCmQtWe4oUQrmFkG7hqt3w",
+    image: Assets.icons.impact,
   };
 
   async init(opts) {

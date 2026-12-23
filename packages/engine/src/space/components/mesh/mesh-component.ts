@@ -254,6 +254,8 @@ export class MeshComponent extends Component3D<MeshComponentData> {
       const transparent = this.data.opacity < 1;
       if (transparent !== mat.transparent) {
         mat.transparent = transparent;
+        // See-through: what is drawn later behind or inside it (an avatar in water) must still show.
+        mat.depthWrite = !transparent;
         mat.needsUpdate = true;
       }
     };

@@ -70,7 +70,7 @@ function computeHash(data: object): string {
 export async function bakeAnimation(opts: BakeAnimationOptions): Promise<BakeResult> {
   const { fbxPath, projectDir, loop = true, sync = false, timeScale = 1 } = opts;
 
-  const relativePath = fbxPath.replace(/^\/+/, "");
+  const relativePath = fbxPath.replace(/\\/g, "/").replace(/^\/+/, "");
   const resolvedFbx = resolveProjectPath(projectDir, "public", relativePath);
   if (!(await fileExists(resolvedFbx))) {
     throw new Error(`FBX file not found: ${fbxPath}. Path should be relative to public/ (e.g., assets/anims/zombie_attack.fbx)`);
@@ -88,7 +88,7 @@ export async function bakeAnimation(opts: BakeAnimationOptions): Promise<BakeRes
   const outputPath = path.resolve(outputDir, `${name}.json`);
 
   // Import fbxToJSON from engine
-  const { fbxToJSON } = require("@opengeoworld/engine/space/components/vrmanims/fbxtojson/index.js");
+  const { fbxToJSON } = require("@reliefjs/engine/space/components/vrmanims/fbxtojson/index.js");
 
   // Read FBX and convert
   const buffer = fs.readFileSync(resolvedFbx);

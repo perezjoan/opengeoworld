@@ -3,6 +3,7 @@ import { InteractionComponent } from "./interaction-component";
 import { InteractionFactory } from "../../../internal/interaction";
 
 import { IS_MOBILE } from "../../../internal/constants";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class InteractionComponentFactory extends DefaultComponentFactory<InteractionComponent> {
@@ -11,7 +12,7 @@ export class InteractionComponentFactory extends DefaultComponentFactory<Interac
     static info = {
         type: "interaction",
         title: "Interaction",
-        image: "/components/model.png",
+        image: Assets.icons.interaction,
     };
 
     static {

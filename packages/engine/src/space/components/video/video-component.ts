@@ -27,6 +27,7 @@ import BorderFactory, {
 import UIOverlay from "../../../internal/ui-overlay";
 import Mediator from "../../../internal/mediator";
 import Scene from "../../../internal/scene";
+import { requestPointerLockSafe } from "../../../internal/pointer-lock";
 
 export type { VideoComponentData } from "./video-data";
 
@@ -437,7 +438,7 @@ export class VideoComponent extends Component3D<VideoComponentData> {
 			this._mouseBlocker = null;
 		}
 		Mediator.requestPointerLockOnClick = true;
-		setTimeout(() => { CANVAS?.requestPointerLock?.(); }, 100);
+		setTimeout(() => { requestPointerLockSafe(CANVAS); }, 100);
 	}
 
 	private async _openFullscreen() {

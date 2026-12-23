@@ -1,5 +1,5 @@
 {
-  "name": "@opengeoworld/tools",
+  "name": "@reliefjs/tools",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -18,7 +18,7 @@
     "@gltf-transform/core": "4.0.0-alpha.7",
     "@gltf-transform/extensions": "4.0.0-alpha.7",
     "@gltf-transform/functions": "4.0.0-alpha.7",
-    "@opengeoworld/engine": "workspace:*",
+    "@reliefjs/engine": "workspace:*",
     "draco3dgltf": "^1.5.6",
     "meshoptimizer": "^0.19.0",
     "micromatch": "^4.0.5",

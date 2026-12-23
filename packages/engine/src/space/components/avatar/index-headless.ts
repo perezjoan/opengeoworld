@@ -10,8 +10,7 @@ export class AvatarComponentFactoryHeadless extends DefaultComponentFactory<Avat
   static info = {
     type: "avatar",
     title: "Avatar",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmckGHe9wkas8fid4weNqL8kpSviW3Q8emeQtwJoVbWFzj?filename=avatar.png",
+    image: Assets.icons.avatar,
     draggable: true,
     transform: true,
   } as const;
@@ -23,7 +22,7 @@ export class AvatarComponentFactoryHeadless extends DefaultComponentFactory<Avat
       type: "avatar",
       name: "",
 
-      url: Assets.vrms.sunshine,
+      url: Assets.vrms.default,
 
       picture: "",
 

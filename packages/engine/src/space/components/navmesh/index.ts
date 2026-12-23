@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { NavmeshComponent } from "./navmesh-component";
 import { getDefaultParams } from "./data";
+import { Assets } from "../../../internal/resources/assets";
 
 export type { NavmeshComponentData, NavmeshParams } from "./navmesh-data";
 
@@ -13,7 +14,7 @@ export class NavmeshComponentFactory extends DefaultComponentFactory<NavmeshComp
     static info = {
         type: "navmesh",
         title: "Navmesh",
-        image: "https://cyber.mypinata.cloud/ipfs/QmUvrG68Hf3FYXfPXcWtsAN27B4k9EJoXeaxvMhdbRckRU?filename=navmesh.png",
+        image: Assets.icons.navmesh,
         transform: true,
         disableLock: true,
         studioTab: "worldSettings",

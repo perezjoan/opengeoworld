@@ -4,14 +4,8 @@ import * as THREE from 'three'
 
 import mixamoVRMRigMap from './rigmap'
 
-import MixamoRigJSON from './mixamorig.json' assert {type: 'json'}
-
 import { boneStruct } from './bone-struct'
 
-
-const objLoader = new THREE.ObjectLoader()
-
-const MIXAMO_SKELETON = objLoader.parse( MixamoRigJSON )
 
 function normalizeMixamoRigName( name ) {
 
@@ -27,7 +21,8 @@ function normalizeMixamoRigName( name ) {
 }
 
 
-function bakeProcess( clip ) {
+/** The rest pose is read from the file's own skeleton. */
+function bakeProcess( clip, asset ) {
 
 	const tracks = []; // KeyframeTracks compatible with VRM will be added here
 
@@ -44,7 +39,7 @@ function bakeProcess( clip ) {
 		const vrmBoneName = mixamoVRMRigMap[ mixamoRigName ];
 		// const vrmNodeName = vrm.userData.vrm.humanoid?.getNormalizedBoneNode( vrmBoneName )?.name;
 		const vrmNodeName = boneStruct[ vrmBoneName ]
-		const mixamoRigNode = MIXAMO_SKELETON.getObjectByName( mixamoRigName );
+		const mixamoRigNode = asset.getObjectByName( trackSplitted[ 0 ] );
 
 		if ( vrmNodeName != null && mixamoRigNode != null && mixamoRigNode.parent != null && propertyName != null ) {
 
@@ -100,28 +95,6 @@ function bakeProcess( clip ) {
 	return new THREE.AnimationClip( 'vrmAnimation', clip.duration, tracks ).toJSON();
 }
 
-
-
-
-// async function getVRM(){
-
-// 	const loader = new GLTFLoader()
-
-// 	loader.register( ( parser ) => {
-
-// 		return new VRM.VRMLoaderPlugin( parser, { helperRoot: false, autoUpdateHumanBones: true } );
-
-// 	} )
-
-// 	return new Promise((resolve )=>{
-
-// 		const file = loader.parse( fs.readFileSync('./lib/sunshine.glb').buffer , '', ( res )=>{
-
-// 			resolve( res )
-// 		})
-// 	})
-// }
-
 function optimiseJSON( anim ){
 
 	let g = 0;
@@ -167,7 +140,7 @@ export function loadMixamoAnimation(  fbxAsset ) {
 
 	// const vrm = await getVRM()
 
-	const bake = bakeProcess( copyclip )
+	const bake = bakeProcess( copyclip, fbxAsset )
 
 	optimiseJSON( bake )
 

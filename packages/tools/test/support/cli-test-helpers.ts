@@ -10,12 +10,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const packageDir = path.resolve(__dirname, "..", "..");
 export const repoRoot = path.resolve(packageDir, "..", "..");
 export const cliPath = path.resolve(packageDir, "src", "cli.ts");
-export const tsxPath = path.resolve(repoRoot, "node_modules", ".bin", "tsx");
-export const artifactsDir = path.resolve(packageDir, "artifacts");
+export const tsxPath = path.resolve(repoRoot, "node_modules", "tsx", "dist", "cli.mjs");
+const engineAssetsDir = path.resolve(repoRoot, "packages", "engine", "assets");
 
-export const soccerFieldFixture = path.join(artifactsDir, "soccer-field.glb");
-export const slideAnimFixture = path.join(artifactsDir, "slide-anim.fbx");
-export const pepeVrmFixture = path.join(artifactsDir, "pepe-vrm.glb");
+/** The files the tools are tried on are the engine's own stock files. */
+export const modelFixture = path.join(engineAssetsDir, "props", "drink-machine.glb");
+export const avatarFixture = path.join(engineAssetsDir, "vrms", "courier.vrm");
 
 const tempDirs = new Set<string>();
 
@@ -44,7 +44,7 @@ export function runCli(
   cwd = repoRoot,
   input?: string,
 ): { stdout: string; exitCode: number } {
-  const result = spawnSync(tsxPath, [cliPath, ...args], {
+  const result = spawnSync(process.execPath, [tsxPath, cliPath, ...args], {
     cwd,
     input,
     stdio: "pipe",

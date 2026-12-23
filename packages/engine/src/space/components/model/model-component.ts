@@ -94,6 +94,10 @@ export class ModelComponent extends Component3D<ModelComponentData> {
 
     data.type = "cyber/model";
 
+    // Spline particles (transient followers) must stay visible from far away:
+    // never hide them for being small on screen (FPS_FLAGS.minPixels).
+    data.keepSmall = (this.data as any).keepSmall === true;
+
     if (this.data.optimized?.high) {
       data.url = this.data.optimized.high;
     } else {

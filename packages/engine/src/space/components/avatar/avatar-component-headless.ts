@@ -36,7 +36,7 @@ export class AvatarComponentHeadless extends Component3D<AvatarComponentData> {
   }
 
   private _getUrl(): string {
-    return this.data.url || Assets.vrms.sunshine;
+    return this.data.url || Assets.vrms.default;
   }
 
   private async _loadAndComputeBBox(url: string) {
@@ -66,7 +66,7 @@ export class AvatarComponentHeadless extends Component3D<AvatarComponentData> {
   onDataChange(opts: DataChangeOpts<AvatarComponentData>): void {
     if (opts.isProgress) return;
 
-    const prevUrl = opts.prev.url || Assets.vrms.sunshine;
+    const prevUrl = opts.prev.url || Assets.vrms.default;
     const newUrl = this._getUrl();
 
     if (prevUrl !== newUrl) {

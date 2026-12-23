@@ -1,4 +1,5 @@
 import Augmented from "../../events/augmented";
+import { makeEmotes } from "./emotes";
 import {
   IDLE,
   WALK,
@@ -9,7 +10,6 @@ import {
 } from "../constants";
 
 import { Assets } from "../../resources/assets";
-import { FRONT_END } from "../../constants";
 import { AssetResolver } from "../../assets";
 
 const defaultActions = {
@@ -34,6 +34,14 @@ class VRMAnimation extends Augmented {
 
   setAnimationJSON(anims) {
     //
+    // Built-in emotes (sit on the floor, dances, wave, clap, point, cheer, bow...), made
+    // in code on every client so other players see them too (only the name
+    // travels over the network).
+    const emotes = makeEmotes();
+    for (const key of Object.keys(emotes)) {
+      if (anims[key] == null) anims[key] = emotes[key];
+    }
+
     this._animMap = anims;
 
     this._anims = Object.values(anims);
@@ -108,8 +116,7 @@ class VRMAnimation extends Augmented {
 
         anims[anim.name] = anim;
       } else {
-        // issue https://linear.app/oncyber/issue/OO-722/examined-and-reproduce-jules-animation-issue
-        // Some vrm-anims's json keys hold the actual anim data
+        // The other clips of a pack come ready to use: { name, clip, emote }
         const it = json[key];
 
         if (it.clip && it.emote) {

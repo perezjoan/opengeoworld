@@ -1,4 +1,4 @@
-import { defineSpaceProgram } from "@opengeoworld/tools/space";
+import { defineSpaceProgram } from "@reliefjs/tools/space";
 
 export default defineSpaceProgram(async ({ snapshot, space }) => {
   const requestedIds = Object.keys(snapshot.components).sort();

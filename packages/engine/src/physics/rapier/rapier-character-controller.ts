@@ -35,6 +35,7 @@ export class RapierCharacterController implements CharacterController {
         Object.assign(this._opts, opts);
 
         this._opts.autoStep = Object.assign(
+            {},
             DEFAULT_CHARACTER_CONTROLLER_OPTIONS.autoStep,
             opts.autoStep
         );
@@ -58,6 +59,18 @@ export class RapierCharacterController implements CharacterController {
             this._opts.autoStep.minWidth,
             false
         );
+    }
+
+    /** Steepest slope it can climb, and the slope from which it slides down (radians). */
+    setSlopeLimits(maxClimb: number, minSlide: number): void {
+        this._rapierController.setMaxSlopeClimbAngle(maxClimb);
+        this._rapierController.setMinSlopeSlideAngle(minSlide);
+    }
+
+    /** Whether it is pulled down onto ground just below it (off while swimming). */
+    setSnapToGround(on: boolean): void {
+        if (on) this._rapierController.enableSnapToGround(this._opts.snapToGround);
+        else this._rapierController.disableSnapToGround();
     }
 
     update(

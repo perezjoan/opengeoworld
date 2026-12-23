@@ -173,6 +173,10 @@ export class SplineComponent extends Component3D<SplineComponentData> {
             // object sits inside a group.
             const { parentId, ...followerData } = val as any;
 
+            // Particles exist to be seen from afar (e.g. a lift tube): keep
+            // them out of the small-object cull. Runtime only, never saved.
+            followerData.keepSmall = true;
+
             this._baseFollower = (await this.space.components.create(followerData, {
                 transient: true,
             })) as any;
@@ -454,6 +458,8 @@ export class SplineComponent extends Component3D<SplineComponentData> {
 
     /** @internal */
     protected dispose() {
+        this.removeFollowerEvents();
+
         this.destroyFollowers();
 
         this._splineFactory.disposeAll();

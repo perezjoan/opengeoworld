@@ -7,15 +7,15 @@ import {
   makeTempProjectDir,
   publicPathFromUrl,
   runCli,
-  soccerFieldFixture,
+  modelFixture,
 } from "./support/cli-test-helpers";
 
 describe("upload-asset CLI", () => {
   it("uploads an asset and deduplicates repeated uploads", () => {
     const projectDir = makeTempProjectDir();
-    const sourcePath = path.join("models", "soccer-field.glb");
+    const sourcePath = path.join("models", "drink-machine.glb");
 
-    copyFixture(soccerFieldFixture, path.join(projectDir, sourcePath));
+    copyFixture(modelFixture, path.join(projectDir, sourcePath));
 
     const firstRun = runCli([
       "upload-asset",
@@ -40,7 +40,7 @@ describe("upload-asset CLI", () => {
     const secondResult = extractLastJson<typeof firstResult>(secondRun.stdout);
 
     expect(secondResult).toEqual(firstResult);
-    expect(firstResult.name).toBe("soccer-field.glb");
+    expect(firstResult.name).toBe("drink-machine.glb");
     expect(firstResult.mimeType).toBe("model/gltf-binary");
     expect(fs.existsSync(publicPathFromUrl(projectDir, firstResult.url))).toBe(
       true,
@@ -62,9 +62,9 @@ describe("upload-asset CLI", () => {
 
   it("honors the --name override", () => {
     const projectDir = makeTempProjectDir();
-    const sourcePath = path.join("models", "soccer-field.glb");
+    const sourcePath = path.join("models", "drink-machine.glb");
 
-    copyFixture(soccerFieldFixture, path.join(projectDir, sourcePath));
+    copyFixture(modelFixture, path.join(projectDir, sourcePath));
 
     const { stdout, exitCode } = runCli([
       "upload-asset",

@@ -4,86 +4,241 @@
         "draco": "/engine-assets/js/draco/"
     },
     "jsons": {
-        "defaultAnims": "/engine-assets/jsons/defaultAnims.json"
+        "defaultAnims": "/engine-assets/jsons/anims.json"
     },
     "textures": {
         "butterfly": "/engine-assets/textures/butterfly.png",
-        "cameraIcon": "/engine-assets/textures/cameraIcon.png",
+        "cameraIcon": "/engine-assets/textures/camera.png",
         "cloudsalt": "/engine-assets/textures/clouds.png",
-        "clouds2": "/engine-assets/textures/clouds2.png",
-        "dust3": "/engine-assets/textures/dust3v2.png",
+        "dust3": "/engine-assets/textures/dust.png",
         "impact": "/engine-assets/textures/impact.png",
-        "oceanSuperHd": "/engine-assets/textures/oceanSuperHd.png",
-        "waterNormals": "/engine-assets/textures/waterNormals.jpg",
-        "art-placeholder": "/engine-assets/textures/art-placeholder.png",
+        "waterNormals": "/engine-assets/textures/water-normals.jpg",
+        "art-placeholder": "/engine-assets/textures/placeholder.png",
         "noiseDiffuse": "/engine-assets/textures/noise-diffuse.jpg",
         "noiseLighting": "/engine-assets/textures/noise-lighting.jpg",
-        "tunnelNormal": "/engine-assets/textures/normal.jpg",
+        "tunnelNormal": "/engine-assets/textures/tunnel-normal.jpg",
         "tunnelStars": "/engine-assets/textures/stars.jpg",
-        "smaaSearch": "/engine-assets/textures/smaa-search.png",
-        "smaaArea": "/engine-assets/textures/smaa-area.png"
+        "grassBlades": "/engine-assets/textures/grass-blades.jpg",
+        "grassNoise": "/engine-assets/textures/noise-wind.jpg"
     },
     "sprites": {
-        "uikeys": "/engine-assets/sprites/uikeys.png",
-        "uikeysJSON": "/engine-assets/sprites/uikeysJSON.json",
-        "mobileuikeys": "/engine-assets/sprites/uimobilekeys.png",
-        "mobileuikeysJSON": "/engine-assets/sprites/uimobilekeys.json"
+        "uikeys": "/engine-assets/sprites/keys.png",
+        "uikeysJSON": "/engine-assets/sprites/keys.json",
+        "mobileuikeys": "/engine-assets/sprites/keys-touch.png",
+        "mobileuikeysJSON": "/engine-assets/sprites/keys-touch.json"
     },
     "models": {
-        "buttletV2": "/engine-assets/models/buttletV2.glb",
-        "speedPlatform3": "/engine-assets/models/speedPlatform3.glb",
-        "grassLODs": "/engine-assets/models/grassLODs.glb"
+        "grassLODs": "/engine-assets/models/grass.glb"
     },
     "images": {
-        "mferAvatarPic": "/engine-assets/images/avatar-pic.png"
+        "avatarPic": "/engine-assets/images/avatar-pic.png"
     },
     "vrms": {
-        "lod": "/engine-assets/vrms/human-lod.vrm",
-        "sunshine": "/engine-assets/vrms/human.vrm"
+        "default": "/engine-assets/vrms/courier.vrm",
+        "lod": "/engine-assets/vrms/far.vrm"
+    },
+    "avatars": {
+        "courier": {
+            "name": "Courier",
+            "description": "Night courier: hooded jacket, goggles and a small pack",
+            "url": "/engine-assets/vrms/courier.vrm",
+            "image": "/engine-assets/previews/avatars/courier.jpg"
+        },
+        "nomad": {
+            "name": "Nomad",
+            "description": "Hood up, sand coat and amber goggles",
+            "url": "/engine-assets/vrms/nomad.vrm",
+            "image": "/engine-assets/previews/avatars/nomad.jpg"
+        },
+        "surveyor": {
+            "name": "Surveyor",
+            "description": "Hard hat with a lamp and a high-visibility jacket",
+            "url": "/engine-assets/vrms/surveyor.vrm",
+            "image": "/engine-assets/previews/avatars/surveyor.jpg"
+        },
+        "unit": {
+            "name": "Unit 7",
+            "description": "A service machine with a glass face",
+            "url": "/engine-assets/vrms/unit.vrm",
+            "image": "/engine-assets/previews/avatars/unit.jpg"
+        }
+    },
+    "props": {
+        "crate": {
+            "name": "Crate",
+            "tags": ["box", "street"],
+            "url": "/engine-assets/props/crate.glb",
+            "image": "/engine-assets/previews/props/crate.jpg"
+        },
+        "barrel": {
+            "name": "Barrel",
+            "tags": ["drum", "street"],
+            "url": "/engine-assets/props/barrel.glb",
+            "image": "/engine-assets/previews/props/barrel.jpg"
+        },
+        "street-lamp": {
+            "name": "Street lamp",
+            "tags": ["light", "street"],
+            "url": "/engine-assets/props/street-lamp.glb",
+            "image": "/engine-assets/previews/props/street-lamp.jpg"
+        },
+        "bench": {
+            "name": "Bench",
+            "tags": ["seat", "street"],
+            "url": "/engine-assets/props/bench.glb",
+            "image": "/engine-assets/previews/props/bench.jpg"
+        },
+        "cone": {
+            "name": "Traffic cone",
+            "tags": ["street"],
+            "url": "/engine-assets/props/cone.glb",
+            "image": "/engine-assets/previews/props/cone.jpg"
+        },
+        "potted-plant": {
+            "name": "Potted plant",
+            "tags": ["plant", "home"],
+            "url": "/engine-assets/props/potted-plant.glb",
+            "image": "/engine-assets/previews/props/potted-plant.jpg"
+        },
+        "table": {
+            "name": "Table",
+            "tags": ["furniture", "home"],
+            "url": "/engine-assets/props/table.glb",
+            "image": "/engine-assets/previews/props/table.jpg"
+        },
+        "stool": {
+            "name": "Stool",
+            "tags": ["seat", "furniture", "home"],
+            "url": "/engine-assets/props/stool.glb",
+            "image": "/engine-assets/previews/props/stool.jpg"
+        },
+        "drink-machine": {
+            "name": "Drink machine",
+            "tags": ["street", "shop"],
+            "url": "/engine-assets/props/drink-machine.glb",
+            "image": "/engine-assets/previews/props/drink-machine.jpg"
+        },
+        "neon-sign": {
+            "name": "Neon sign",
+            "tags": ["light", "street"],
+            "url": "/engine-assets/props/neon-sign.glb",
+            "image": "/engine-assets/previews/props/neon-sign.jpg"
+        },
+        "dish": {
+            "name": "Satellite dish",
+            "tags": ["roof"],
+            "url": "/engine-assets/props/dish.glb",
+            "image": "/engine-assets/previews/props/dish.jpg"
+        },
+        "globe": {
+            "name": "Map globe",
+            "tags": ["map", "light"],
+            "url": "/engine-assets/props/globe.glb",
+            "image": "/engine-assets/previews/props/globe.jpg"
+        },
+        "fence": {
+            "name": "Fence",
+            "tags": ["wall", "street"],
+            "url": "/engine-assets/props/fence.glb",
+            "image": "/engine-assets/previews/props/fence.jpg"
+        },
+        "ball": {
+            "name": "Ball",
+            "tags": ["sport"],
+            "url": "/engine-assets/props/ball.glb",
+            "image": "/engine-assets/previews/props/ball.jpg"
+        }
+    },
+    "icons": {
+        "audio": "/engine-assets/icons/audio.png",
+        "avatar": "/engine-assets/icons/avatar.png",
+        "background": "/engine-assets/icons/background.png",
+        "batch": "/engine-assets/icons/batch.png",
+        "bird": "/engine-assets/icons/bird.png",
+        "camera": "/engine-assets/icons/camera.png",
+        "chat-zone": "/engine-assets/icons/chat-zone.png",
+        "cloud": "/engine-assets/icons/cloud.png",
+        "destination": "/engine-assets/icons/destination.png",
+        "dialog": "/engine-assets/icons/dialog.png",
+        "dust": "/engine-assets/icons/dust.png",
+        "envmap": "/engine-assets/icons/envmap.png",
+        "fog": "/engine-assets/icons/fog.png",
+        "godray": "/engine-assets/icons/godray.png",
+        "grass": "/engine-assets/icons/grass.png",
+        "gravity-zone": "/engine-assets/icons/gravity-zone.png",
+        "group": "/engine-assets/icons/group.png",
+        "iframe": "/engine-assets/icons/iframe.png",
+        "image": "/engine-assets/icons/image.png",
+        "impact": "/engine-assets/icons/impact.png",
+        "instancedmesh": "/engine-assets/icons/instancedmesh.png",
+        "interaction": "/engine-assets/icons/interaction.png",
+        "lift": "/engine-assets/icons/lift.png",
+        "lighting": "/engine-assets/icons/lighting.png",
+        "mesh": "/engine-assets/icons/mesh.png",
+        "model": "/engine-assets/icons/model.png",
+        "music-zone": "/engine-assets/icons/music-zone.png",
+        "navmesh": "/engine-assets/icons/navmesh.png",
+        "object": "/engine-assets/icons/object.png",
+        "particles": "/engine-assets/icons/particles.png",
+        "portal": "/engine-assets/icons/portal.png",
+        "postprocessing": "/engine-assets/icons/postprocessing.png",
+        "quarks": "/engine-assets/icons/quarks.png",
+        "rain": "/engine-assets/icons/rain.png",
+        "reflector": "/engine-assets/icons/reflector.png",
+        "seat": "/engine-assets/icons/seat.png",
+        "spline": "/engine-assets/icons/spline.png",
+        "terrain": "/engine-assets/icons/terrain.png",
+        "text": "/engine-assets/icons/text.png",
+        "token-gate": "/engine-assets/icons/token-gate.png",
+        "video": "/engine-assets/icons/video.png",
+        "video-screen": "/engine-assets/icons/video-screen.png",
+        "vrm-anims": "/engine-assets/icons/vrm-anims.png",
+        "water": "/engine-assets/icons/water.png",
+        "wave": "/engine-assets/icons/wave.png"
     },
     "lutmaps": {
         "hudson": "/engine-assets/lutmaps/hudson.png",
-        "hudsonImg": "/engine-assets/lutmaps/hudsonImg.png",
+        "hudsonImg": "/engine-assets/previews/lutmaps/hudson.jpg",
         "kodak": "/engine-assets/lutmaps/kodak.png",
-        "kodakImg": "/engine-assets/lutmaps/kodakImg.png",
+        "kodakImg": "/engine-assets/previews/lutmaps/kodak.jpg",
         "sunset": "/engine-assets/lutmaps/sunset.png",
-        "sunsetImg": "/engine-assets/lutmaps/sunsetImg.png"
+        "sunsetImg": "/engine-assets/previews/lutmaps/sunset.jpg"
     },
     "terrain": {
-        "grid": "/engine-assets/terrain/grid-v2.png",
-        "gridImg": "/engine-assets/terrain/gridImg-v2.png",
-        "wooden": "/engine-assets/terrain/wooden.jpeg",
-        "woodenImg": "/engine-assets/terrain/woodenImg-v2.png",
+        "grid": "/engine-assets/terrain/grid.jpg",
+        "gridImg": "/engine-assets/previews/terrain/grid.jpg",
+        "wooden": "/engine-assets/terrain/wooden.jpg",
+        "woodenImg": "/engine-assets/previews/terrain/wooden.jpg",
         "rock": "/engine-assets/terrain/rock.jpg",
-        "rockImg": "/engine-assets/terrain/rockImg-v2.png",
+        "rockImg": "/engine-assets/previews/terrain/rock.jpg",
         "grass": "/engine-assets/terrain/grass.jpg",
-        "grassImg": "/engine-assets/terrain/grassImg-v2.png",
+        "grassImg": "/engine-assets/previews/terrain/grass.jpg",
         "sand": "/engine-assets/terrain/sand.jpg",
-        "sandImg": "/engine-assets/terrain/sandImg-v2.png",
+        "sandImg": "/engine-assets/previews/terrain/sand.jpg",
         "snow": "/engine-assets/terrain/snow.jpg",
-        "snowImg": "/engine-assets/terrain/snowImg-v2.png",
+        "snowImg": "/engine-assets/previews/terrain/snow.jpg",
         "rust": "/engine-assets/terrain/rust.jpg",
-        "rustImg": "/engine-assets/terrain/rustImg-v2.png",
+        "rustImg": "/engine-assets/previews/terrain/rust.jpg",
         "marble": "/engine-assets/terrain/marble.jpg",
-        "marbleImg": "/engine-assets/terrain/marbleImg-v2.png",
+        "marbleImg": "/engine-assets/previews/terrain/marble.jpg",
         "brick": "/engine-assets/terrain/brick.jpg",
-        "brickImg": "/engine-assets/terrain/brickImg-v2.png"
+        "brickImg": "/engine-assets/previews/terrain/brick.jpg"
     },
     "normalMaps": {
         "bump": "/engine-assets/normalMaps/bump.jpg",
         "ice": "/engine-assets/normalMaps/ice.jpg",
-        "holes": "/engine-assets/normalMaps/holes.png",
+        "holes": "/engine-assets/normalMaps/holes.jpg",
         "ancient": "/engine-assets/normalMaps/ancient.jpg",
         "bricks": "/engine-assets/normalMaps/bricks.jpg",
         "metalsheet": "/engine-assets/normalMaps/metalsheet.jpg"
     },
     "envmap": {
         "studio": "/engine-assets/envmap/studio.hdr",
-        "studioImg": "/engine-assets/envmap/studioImg.png",
+        "studioImg": "/engine-assets/previews/envmap/studio.jpg",
         "vig": "/engine-assets/envmap/vig.hdr",
-        "vigImg": "/engine-assets/envmap/vigImg.png",
+        "vigImg": "/engine-assets/previews/envmap/vig.jpg",
         "fields": "/engine-assets/envmap/fields.hdr",
-        "fieldsImg": "/engine-assets/envmap/fieldsImg.png"
+        "fieldsImg": "/engine-assets/previews/envmap/fields.jpg"
     },
     "background": {
         "day": "/engine-assets/background/day.jpg",
@@ -93,29 +248,36 @@
         "space": "/engine-assets/background/space.jpg",
         "mountains": "/engine-assets/background/mountains.jpg",
         "night": "/engine-assets/background/night.jpg",
-        "mud_road": "/engine-assets/background/mud_road.jpg"
+        "mud_road": "/engine-assets/background/mud_road.jpg",
+        "dayImg": "/engine-assets/previews/background/day.jpg",
+        "day2Img": "/engine-assets/previews/background/day2.jpg",
+        "orbitImg": "/engine-assets/previews/background/orbit.jpg",
+        "orbit2Img": "/engine-assets/previews/background/orbit2.jpg",
+        "spaceImg": "/engine-assets/previews/background/space.jpg",
+        "mountainsImg": "/engine-assets/previews/background/mountains.jpg",
+        "nightImg": "/engine-assets/previews/background/night.jpg",
+        "mud_roadImg": "/engine-assets/previews/background/mud_road.jpg"
     },
     "fonts": {
-        "aeonik-bold": {
-            "name": "aeonik-bold",
+        "droid-sans-bold": {
+            "name": "droid-sans-bold",
             "json": "/engine-assets/fonts/droid-sans-bold/json.json",
             "tex": "/engine-assets/fonts/droid-sans-bold/tex.png"
         },
-        "aeonik-medium": {
-            "name": "aeonik-medium",
-            "json": "/engine-assets/fonts/droid-sans-bold/json.json",
-            "tex": "/engine-assets/fonts/droid-sans-bold/tex.png"
+        "droid-sans-regular": {
+            "name": "droid-sans-regular",
+            "json": "/engine-assets/fonts/droid-sans-regular/json.json",
+            "tex": "/engine-assets/fonts/droid-sans-regular/tex.png"
         },
-        "playfair-regular": {
-            "name": "playfair-regular",
-            "tex": "/engine-assets/fonts/droid-sans-bold/tex.png",
-            "json": "/engine-assets/fonts/droid-sans-bold/json.json"
+        "droid-serif-regular": {
+            "name": "droid-serif-regular",
+            "json": "/engine-assets/fonts/droid-serif-regular/json.json",
+            "tex": "/engine-assets/fonts/droid-serif-regular/tex.png"
         },
-
-        "playfair-italic": {
-            "name": "playfair-italic",
-            "tex": "/engine-assets/fonts/droid-sans-bold/tex.png",
-            "json": "/engine-assets/fonts/droid-sans-bold/json.json"
+        "droid-serif-bold": {
+            "name": "droid-serif-bold",
+            "json": "/engine-assets/fonts/droid-serif-bold/json.json",
+            "tex": "/engine-assets/fonts/droid-serif-bold/tex.png"
         }
     }
 }

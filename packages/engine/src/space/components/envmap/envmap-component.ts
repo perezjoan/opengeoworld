@@ -2,6 +2,7 @@
 
 import { Component3D, DataChangeOpts } from "../../abstract/component-3d";
 import { Texture } from "three";
+import Renderer from "../../../internal/renderer";
 import EnvMapFactory from "../../../internal/envmap";
 import { FBO_DEBUG } from "../../../internal/constants";
 import FBOHelper from "../../../internal/utils/globals/fbo-helper";
@@ -65,8 +66,12 @@ export class EnvmapComponent extends Component3D<EnvmapComponentData> {
 
     /** @internal */
     protected async init() {
+        Renderer.domElement?.addEventListener("webglcontextrestored", this._redraw);
         await this._update3D();
     }
+
+    /** The graphics card forgot the picture: make it again. */
+    private _redraw = () => void this._update3D();
 
     private _abort: AbortController = null;
 
@@ -121,6 +126,7 @@ export class EnvmapComponent extends Component3D<EnvmapComponentData> {
 
     /** @internal */
     protected dispose() {
+        Renderer.domElement?.removeEventListener("webglcontextrestored", this._redraw);
         this._disposeEnvMap();
 
         this.space.scene.environment = null;

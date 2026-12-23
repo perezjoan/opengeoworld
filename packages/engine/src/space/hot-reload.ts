@@ -1,29 +1,7 @@
 import type { Game } from "../@types/game";
 import { deepEqual } from "../internal/utils/js";
 import type { Space } from "./space";
-/**
- * Splits components into creation levels: first those whose parent is not in
- * the list (top-level, or parent already loaded), then their children, then
- * grandchildren… A child is never created before its parent. Components caught
- * in a parent loop go last. (Was in the removed world-config package.)
- */
-function parentFirstLevels<T extends { id?: string; parentId?: string | null }>(entries: T[]): T[][] {
-  const ids = new Set(entries.map((e) => e.id).filter(Boolean) as string[]);
-  const placed = new Set<string>();
-  const levels: T[][] = [];
-  let remaining = entries;
-  while (remaining.length) {
-    const level = remaining.filter((e) => !e.parentId || !ids.has(e.parentId) || placed.has(e.parentId));
-    if (!level.length) {
-      levels.push(remaining);
-      break;
-    }
-    for (const e of level) if (e.id) placed.add(e.id);
-    levels.push(level);
-    remaining = remaining.filter((e) => !level.includes(e));
-  }
-  return levels;
-}
+import { parentFirstLevels } from "@reliefjs/world-config";
 
 const ignoredKeys = {
   id: true,
@@ -45,7 +23,8 @@ export function diffComponentData(
 ) {
   let diff = null;
 
-  Object.keys(prev).forEach((key) => {
+  // The keys of both: a setting can also be new.
+  new Set([...Object.keys(prev), ...Object.keys(next)]).forEach((key) => {
     if (ignoredKeys[key]) {
       return;
     }

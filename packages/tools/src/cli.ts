@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+import { existsSync } from "node:fs";
+import { findProjectDir } from "./project-dir";
 import { resolve } from "node:path";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
@@ -140,12 +142,28 @@ async function main() {
   const { positional, flags } = parseArgs(process.argv.slice(2));
   const command = positional[0];
   const projectDirFlag = flags["project-dir"] as string | undefined;
-  const projectDir = resolve(projectDirFlag || process.cwd());
 
   if (!command || flags["help"] === true) {
     printUsage();
     process.exit(flags["help"] === true ? 0 : command ? 0 : 1);
   }
+
+  const needsProject =
+    command === "validate-scene" ||
+    (/^(add-model|add-avatar|optimize-model|optimize-vrm|bake-anim|upload-asset)$/.test(command) && positional.length > 1);
+  let projectDir = resolve(projectDirFlag || process.cwd());
+  if (needsProject) {
+    try {
+      projectDir = findProjectDir(process.cwd(), projectDirFlag);
+    } catch (err) {
+      fail((err as Error).message);
+    }
+  }
+  /** A file named on the command line: from the folder you are in, else from the game. */
+  const sourceFile = (path: string) => {
+    const here = resolve(path);
+    return existsSync(here) ? here : path;
+  };
 
   switch (command) {
     case "add-model": {
@@ -155,7 +173,7 @@ async function main() {
       try {
         // Step 1: Upload (hash, copy, register)
         const uploaded = await uploadAsset({
-          sourcePath,
+          sourcePath: sourceFile(sourcePath),
           projectDir,
           name: flags["name"] as string | undefined,
         });
@@ -204,7 +222,7 @@ async function main() {
       try {
         // Step 1: Upload (hash, copy, register in uploaded_assets.json)
         const uploaded = await uploadAsset({
-          sourcePath,
+          sourcePath: sourceFile(sourcePath),
           projectDir,
           name: flags["name"] as string | undefined,
         });
@@ -324,7 +342,7 @@ async function main() {
 
       try {
         const result = await uploadAsset({
-          sourcePath,
+          sourcePath: sourceFile(sourcePath),
           projectDir,
           name: flags["name"] as string | undefined,
         });

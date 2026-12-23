@@ -1,5 +1,6 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { MeshComponent } from "./mesh-component";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class MeshComponentFactory extends DefaultComponentFactory<MeshComponent> {
@@ -10,8 +11,7 @@ export class MeshComponentFactory extends DefaultComponentFactory<MeshComponent>
   static info = {
     type: "mesh",
     title: "Mesh",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmUvrG68Hf3FYXfPXcWtsAN27B4k9EJoXeaxvMhdbRckRU?filename=navmesh.png",
+    image: Assets.icons.mesh,
     help: {
       desc: "A utility primitive shape mesh",
     },

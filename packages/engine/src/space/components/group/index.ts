@@ -1,5 +1,6 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { GroupComponent } from "./group-component";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class GroupComponentFactory extends DefaultComponentFactory<GroupComponent> {
@@ -9,8 +10,7 @@ export class GroupComponentFactory extends DefaultComponentFactory<GroupComponen
   static info = {
     type: "group",
     title: "Group",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmeHbpcFbaNChzbYFY8xvJRETCmQtWe4oUQrmFkG7hqt3w",
+    image: Assets.icons.group,
     transform: true,
   };
 

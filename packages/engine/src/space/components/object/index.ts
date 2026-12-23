@@ -1,5 +1,6 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { ObjectComponent } from "./object-component";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class ObjectComponentFactory extends DefaultComponentFactory<ObjectComponent> {
@@ -9,7 +10,7 @@ export class ObjectComponentFactory extends DefaultComponentFactory<ObjectCompon
     static info = {
         type: "object",
         title: "Game Object",
-        image: "/components/mesh.png",
+        image: Assets.icons.object,
         help: {
             desc: "Add an empty game object to the scene. You can attach a script to it to add behavior.",
         },

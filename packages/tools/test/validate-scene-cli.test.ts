@@ -5,7 +5,7 @@ import {
   extractLastJson,
   makeTempProjectDir,
   runCli,
-  soccerFieldFixture,
+  modelFixture,
   writeJson,
 } from "./support/cli-test-helpers";
 
@@ -14,8 +14,8 @@ describe("validate-scene CLI", () => {
     const projectDir = makeTempProjectDir();
 
     copyFixture(
-      soccerFieldFixture,
-      path.join(projectDir, "public", "assets", "soccer-field.glb"),
+      modelFixture,
+      path.join(projectDir, "public", "assets", "drink-machine.glb"),
     );
     writeJson(path.join(projectDir, "public", "data", "static-scene.json"), {
       items: [
@@ -29,7 +29,7 @@ describe("validate-scene CLI", () => {
           name: "Field",
           type: "model",
           data: {
-            url: "/assets/soccer-field.glb",
+            url: "/assets/drink-machine.glb",
           },
         },
       ],

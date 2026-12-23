@@ -129,13 +129,11 @@ class Loader {
       },
     );
 
-    return new Promise(async (resolve, reject) => {
-      var gltf = await this.parseGLTF(data);
+    const gltf = await this.parseGLTF(data);
 
-      gltf.rawBuffer = data;
+    gltf.rawBuffer = data;
 
-      resolve(gltf);
-    });
+    return gltf;
   }
 
   async parseGLTF(rawBuffer) {

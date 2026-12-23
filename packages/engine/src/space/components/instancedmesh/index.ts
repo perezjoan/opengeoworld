@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { InstancedMeshComponent } from "./instanced-mesh-component";
 import { InstancedMeshFactory } from "../../../internal/instancedmesh";
+import { Assets } from "../../../internal/resources/assets";
 
 // import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 // import { PlatformComponent } from "./platformcomponent";
@@ -17,7 +18,7 @@ export class InstancedMeshComponentFactory extends DefaultComponentFactory<Insta
     static info = {
         type: "instancedmesh",
         title: "instancedmesh",
-        image: "/components/model.png",
+        image: Assets.icons.instancedmesh,
     };
 
     static {

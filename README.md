@@ -8,10 +8,10 @@ no API key, no server, nothing to install.</p>
 
 <p align="center">
 <a href="https://urbangeoanalytics.com/opengeoworld/"><b>Live demo</b></a> ·
-<a href="CHANGELOG.md">v1.2.0</a> ·
+<a href="CHANGELOG.md">v1.3.0</a> ·
 <a href="LICENSE">MIT License</a> ·
 by <a href="https://urbangeoanalytics.com">Urban Geo Analytics</a> ·
-based on <a href="https://github.com/oncyberio/awe">awe</a> by <a href="https://oncyber.io">oncyber</a>
+runs on <a href="https://github.com/perezjoan/reliefjs">Relief.js</a>
 </p>
 
 ---
@@ -32,16 +32,15 @@ A 300 m radius in central Paris (about 500 buildings, 200 road segments, 700 tre
 
 Every layer says whether it is **measured**, **mapped**, **estimated** or **generated**, and the generated details can be switched off to see only what the open data says.
 
-## Based on awe, by oncyber
+## Runs on Relief.js
 
-The walkable world runs on **[awe](https://github.com/oncyberio/awe)**, the open-source 3D web engine by **[oncyber](https://oncyber.io)** (MIT). awe is three.js underneath, with a game layer on top: OpenGeoWorld took that layer, kept only the engine core a single-player, serverless city viewer needs, and left the rest of the oncyber platform behind.
+The walkable world runs on **[Relief.js](https://github.com/perezjoan/reliefjs)** (MIT), Joan Perez's open-source 3D engine for the web: three.js underneath, with a game layer on top. Relief.js is itself a modified version of **[awe](https://github.com/oncyberio/awe)** by **[oncyber](https://oncyber.io)** (MIT). Thank you to the oncyber team for opening their engine.
 
-- **Kept**: three.js rendering, scene and lighting setup; Rapier physics (WebAssembly) and the character controller (slopes, steps, jumps, landings); VRM avatars and the animation state machine; the input system (keyboard, gamepad, touch joystick, pointer lock); the camera rigs; the asset loaders (Draco, Basis) and GPU detection; the asset command-line tool (`packages/tools`).
-- **Removed**: the studio editor; all wallet / NFT / sign-in code (Keplr, Privy, wagmi, ethers, Taquito, Cosmos); Colyseus multiplayer; IPFS uploads; world chunks; the metaverse modules (portal, token gate, chat zone, video screen, seat, lift, music zone, gravity zone); the example games.
-- **Replaced**: the oncyber avatar by a generated low-poly avatar at human scale; the Mixamo-derived animations by hand-keyed ones generated in code; the assets loaded from oncyber's CDN by generated files served with the site.
-- **Added**: the drone, the animated water, loading the place built by the 3-step page, the link to the page's minimap, and the touch buttons for phones.
+- **From Relief.js**: rendering, scene and lighting; what is hidden behind walls or too small to see is not drawn, so dense cities run faster; Rapier physics (WebAssembly) and the character controller (slopes, steps, jumps, landings); the drone; VRM avatars and the animation state machine; the input system (keyboard, gamepad, touch joystick, pointer lock); the camera rigs; the asset loaders (Draco, Basis) and GPU detection; the asset command-line tool (`packages/tools`).
+- **Not used here**: its studio editor, its stock avatars and props, and its other world modules.
+- **Written for OpenGeoWorld**: the avatar and its animations, the animated water, the people and cars, loading the place built by the 3-step page, the link to the page's minimap, and the touch buttons for phones.
 
-Some leftovers remain: the engine's asset list still names optional assets that aren't shipped, and internal docs and comments still mention oncyber. Thank you to the oncyber team for opening their engine.
+`packages/engine`, `packages/world-config` and `packages/tools` are copies of the Relief.js packages; [packages/RELIEF.md](packages/RELIEF.md) says from which commit, what was added to them and how to update them.
 
 ## Three steps
 
@@ -196,13 +195,13 @@ visitor's browser                                           your host (static fi
 index.html ──fetch open data──▶ IGN, OSM, USGS, Esri…        index.html, src/*.js, assets/
    decode, build meshes (three.js), export GLB               world/  (HTML, JS, WASM, scene)
    save { GLB, spawn, origin… } in IndexedDB                 .htaccess
-world/ (iframe, same site) ──read IndexedDB──▶ awe engine
+world/ (iframe, same site) ──read IndexedDB──▶ Relief.js
    (three.js + Rapier physics + VRM avatar) ──▶ walk / fly
 ```
 
 1. `apps/web/src/data.js` fetches buildings, terrain, imagery, roads, water and vegetation (`src/vectortiles.js` decodes the OpenStreetMap vector tiles, `src/basemap.js` picks OpenFreeMap or CARTO). `src/mesh.js` builds the meshes in a local metric frame (Y up, X east, −Z north, origin = picked point): terrain carved under water and cut into vertical quay walls where the ground has two flat levels, buildings with roofs (`src/roofs.js`) and styled facades (`src/facades.js`), bridges as single straight decks across all their pieces, roads and sidewalks draped on the terrain (`src/roads.js`), low-poly trees kept off the carriageways (`src/nature.js`) and a water mesh; it also finds an open spawn point, and keeps the sidewalk centrelines and car lanes for the walkers and cars (`src/traffic.js`, which also animates them in the preview and, imported by the world, in `apps/world`).
 2. `src/app.js` exports a GLB and saves it with its metadata in the browser's IndexedDB (`src/place-store.js`). The page and the world are on the same site, so they share that storage. Nothing leaves the browser. `src/export.js` writes the GeoJSON and the 3D Tiles.
-3. The world (`apps/world`, a Next.js static export on the awe engine) loads `data/scene.base.json`, reads the place from IndexedDB (`src/lib/place.ts`), adds it as a walkable mesh collider, puts the avatar at the spawn point and the base terrain under the place.
+3. The world (`apps/world`, a Next.js static export on Relief.js) loads `data/scene.base.json`, reads the place from IndexedDB (`src/lib/place.ts`), adds it as a walkable mesh collider, puts the avatar at the spawn point and the base terrain under the place.
 4. The world posts `{ type: "world:player", x, y, z, heading, flying }` about 10×/s for the minimap; the page can send `{ type: "world:fly", on? }`.
 
 "Open in new tab" works too (same site, same storage). A visitor sees only the places built in their own browser; there is no sharing between visitors.
@@ -211,18 +210,17 @@ world/ (iframe, same site) ──read IndexedDB──▶ awe engine
 
 | What | Where | Made by |
 |---|---|---|
-| Avatar: faceted low-poly human (~1,300 triangles), VRM 1.0, 22 bones, ~1.75 m tall in the world | `apps/world/public/engine-assets/vrms/human.vrm` | `apps/world/scripts/gen-avatar.mjs` (mesh, rig and skin weights in code, GLB written by hand) |
-| Animations: idle, walk, run, sprint, jump, double jump (spin), falling, landing (soft/hard/roll), hover, sitting | `public/engine-assets/jsons/defaultAnims.json`, `public/assets/anims/` | `scripts/gen-anims.mjs` (keyframed joint angles, three.js clip JSON) |
-| Drone: quadcopter with spinning props, blur discs, gimbal, blinking LEDs; tilts into its movement | `apps/world/src/lib/drone.ts` | built at runtime with three.js; replaces the avatar in fly mode (same physics body); the world starts in it, 45 m above the spawn point |
-| Animated water: glossy surface with two scrolling wave normal maps and reflections | `apps/world/src/lib/water.ts` | built at runtime from the water polygons the web app hands over (not part of the collision mesh) |
+| Avatar: faceted low-poly human (~1,300 triangles), VRM 1.0, 22 bones, ~1.75 m tall in the world | `apps/world/public/assets/avatar/human.vrm` | `apps/world/scripts/gen-avatar.mjs` (mesh, rig and skin weights in code, GLB written by hand) |
+| Animations: idle, walk, run, sprint, jump, double jump (spin), falling, landing (soft/hard/roll) | `public/assets/anims/` | `scripts/gen-anims.mjs` (keyframed joint angles, three.js clip JSON) |
+| Drone: quadcopter with spinning props, blur discs, gimbal, blinking LEDs; tilts into its movement | `packages/engine/src/controls/drone/` | part of Relief.js (first made for OpenGeoWorld), built at runtime with three.js; replaces the avatar in fly mode (same physics body); the world starts in it, 45 m above the spawn point |
+| Animated water: glossy surface with two scrolling wave normal maps and reflections | `apps/world/src/lib/water.ts` | built at runtime from the water polygons the web app hands over (not part of the collision mesh); normal map by `scripts/gen-water.mjs` |
 | Photo facade library: dressed stone, painted render, brick, glass/contemporary, 1960s concrete, industrial; single-family houses (render, brick, stone, wood); shopfronts; roof tiles, slate, zinc, gravel, asphalt shingles, corrugated metal, Japanese glazed tiles. Several variants per style and per world region (19 regions and sub-regions, about 250 tiles); windows aligned to the real floor count when IGN gives it | `apps/web/assets/facades/` (tiles + `library.json`, see its README) | generated for this project with an open image model and cut into seamless one-bay × one-storey tiles; released with the repo, no attribution needed. `src/facades.js` picks the style from building use, height and material tags, and the tile from the place's region (`facadeRegion` in `src/geo.js`): Haussmann stone and French render in France, London stock brick and Berlin stucco in the north, Italian stucco and Lisbon azulejos in the south, panel blocks in the east, brick walk-ups, brownstones and sided houses in North America, colonial render and exposed brick in Latin America, limestone and arched windows in the Middle East, painted concrete with burglar bars in Africa, stained pastel towers in South Asia, shophouses in South-East Asia, tiled towers in China, mansions and siding in Japan; how often each style appears follows the region too. Outside Europe, North America and Oceania, unknown walls are painted concrete in light colours and attached rows get shops on the ground floor (shophouses). The usual pitched-roof covering also follows the region |
 | Roofs: gabled, hipped, pyramidal (as hipped), skillion, flat; gable walls follow the roof line | `apps/web/src/roofs.js` | IGN: eaves height + (roof max − roof min) as rise, shape guessed from the footprint; OSM: `roof:shape`, `roof:height`/`roof:levels`. Guessed where the data says nothing ("guessed roofs" toggle): houses; temples and churches (steep, half their width); stupas and pagodas (a spire three quarters of their width, plain walls) |
 | Roads, sidewalks, bridges: asphalt with a dashed centre line (2+ lanes), paver sidewalks with curbs, gravel paths; bridge decks with a stone slab and parapets | `apps/web/src/roads.js` | ribbons resampled every 2.5 m on the terrain mesh; walkable (part of the collision mesh) |
 | Trees: broadleaf, conifer, street trees, wide shade trees and palms (the tropics), faceted | `apps/web/src/nature.js` | planted from OSM trees/tree rows, IGN woods/hedges, OSM parks and the tree crowns seen in the aerial photo; kept out of buildings, water and carriageways |
-| Font (distance field), noise/normal/water/star textures, grass/grid, studio HDR, avatar picture | `public/engine-assets/` | `scripts/gen-engine-assets.mjs` (procedural; font from Droid Sans Bold outlines) |
-| Draco/Basis decoders, GPU benchmark data | `public/engine-assets/js/`, `detect-gpu/` | copied by `gen-engine-assets.mjs` from three.js and detect-gpu |
+| The engine's built-in files: font, noise and star textures, grass/grid, studio HDR, default animations, Draco/Basis decoders, GPU table | `public/engine-assets/` (not in git) | copied from `packages/engine/assets/` before every dev and build by `scripts/copy-engine-assets.mjs`, only what the world uses |
 
-Regenerate after editing a script, e.g. `node apps/world/scripts/gen-anims.mjs`. Licences of the copied/derived files: `apps/world/public/engine-assets/LICENSES.md`.
+Regenerate after editing a script, e.g. `node apps/world/scripts/gen-anims.mjs`. Licences of the engine's files: `packages/engine/assets/LICENSES.md`.
 
 ## Open data sources
 
@@ -276,10 +274,11 @@ apps/
     assets/geoid/     EGM96 0.5° grid (3D Tiles heights)
     assets/brand/     OpenGeoWorld logo (SVG) and the Urban Geo Analytics logo
     assets/fonts/     Inter (subset) and Michroma, SIL Open Font License (OFL.txt)
-  world/    the walkable world: Next.js app (static export) on the awe engine
+  world/    the walkable world: Next.js app (static export) on Relief.js
 packages/
-  engine/   awe: 3D engine on three.js + Rapier physics + VRM avatars
-  tools/    asset CLI: add-model / optimize (Draco, meshopt, texture resize), inspect, validate
+  engine/        Relief.js: 3D engine on three.js + Rapier physics + VRM avatars
+  world-config/  Relief.js: scene file helpers the engine needs
+  tools/         Relief.js: asset CLI: add-model / optimize (Draco, meshopt, texture resize), inspect, validate
 scripts/
   build.mjs    dist/ for static hosting      preview.mjs   serve dist/ as plain files
 ```
@@ -322,7 +321,7 @@ OpenGeoWorld is made by **[Urban Geo Analytics](https://urbangeoanalytics.com)**
 
 ## Credits and license
 
-- **Engine**: [awe](https://github.com/oncyberio/awe) by [oncyber](https://oncyber.io) (MIT); see *Based on awe* above for what was kept, removed, replaced and added.
+- **Engine**: [Relief.js](https://github.com/perezjoan/reliefjs) by Joan Perez (MIT), based on [awe](https://github.com/oncyberio/awe) by [oncyber](https://oncyber.io) (MIT); see *Runs on Relief.js* above.
 - **Libraries served with the site**: three.js (MIT), MapLibre GL JS (BSD-3-Clause), Rapier (Apache-2.0), three-vrm (MIT).
 - **Fonts**: Inter and Michroma (SIL Open Font License 1.1, `apps/web/assets/fonts/OFL.txt`).
 - **Data**: the open-data producers listed above, credited in the app (License page) and in every export.

@@ -334,7 +334,7 @@ export class AvatarComponent extends Component3D<AvatarComponentData> {
         ? this.data.urlCompressed
         : this.data.url;
 
-    return url || Assets.vrms.sunshine;
+    return url || Assets.vrms.default;
   }
 
   private _updateSettings() {
@@ -368,6 +368,12 @@ export class AvatarComponent extends Component3D<AvatarComponentData> {
 
   // prevZ = 0;
 
+  /**
+   * Keep the collider at the size it has while the avatar is scaled: a body
+   * that grows for a moment never ends up inside a wall or a ceiling.
+   */
+  keepColliderSize = false;
+
   private _onUpdate() {
     const scale = this._avatar.vrm.vrmScale;
 
@@ -380,7 +386,7 @@ export class AvatarComponent extends Component3D<AvatarComponentData> {
     //     this.prevZ = this.position.y;
     // }
 
-    if (this.rigidBody == null) return;
+    if (this.rigidBody == null || this.keepColliderSize) return;
 
     if (this._avatar.vrm.vrmScale != scale) {
       const dims = this.getDimensions();
@@ -648,7 +654,7 @@ export class AvatarComponent extends Component3D<AvatarComponentData> {
   }
 
   /**
-   * Show or hide only the avatar's model. Unlike `visible`, the component stays "visible", so
+   * Shows or hides only the avatar's model. Unlike `visible`, the component stays "visible", so
    * camera rigs keep tracking it (e.g. when another object, like a vehicle, stands in for it).
    */
   setModelVisible(value: boolean) {

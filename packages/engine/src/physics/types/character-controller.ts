@@ -63,4 +63,8 @@ export interface CharacterControllerState {
 /** Abstract character controller */
 export interface CharacterController {
     update(component: Component3D, velocity: Vector3, dt: number): CharacterControllerState;
+    /** Steepest slope it can climb, and the slope from which it slides down (radians). */
+    setSlopeLimits?(maxClimb: number, minSlide: number): void;
+    /** Whether it is pulled down onto ground just below it (off while swimming). */
+    setSnapToGround?(on: boolean): void;
 }

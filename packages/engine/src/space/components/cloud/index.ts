@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { CloudComponent } from "./cloud-component";
 import { CloudFactory } from "../../../internal/cloud";
+import { Assets } from "../../../internal/resources/assets";
 
 /**
  * @internal
@@ -11,8 +12,7 @@ export class CloudComponentFactory extends DefaultComponentFactory<CloudComponen
   static info = {
     type: "cloud",
     title: "Cloud",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmWCyBSPXH34DmRedQUuGvUENtfABu6dc8KmcXDmq1Gpbq",
+    image: Assets.icons.cloud,
     singleton: false,
     required: false,
     priority: 11,

@@ -498,7 +498,7 @@ export default class AnimatedWrapper {
     const animation = Animations.getByName(n);
 
     if (animation == null) {
-      console.error("STOP Animation not found", animName);
+      console.error("STOP Animation not found", name);
 
       return;
     }

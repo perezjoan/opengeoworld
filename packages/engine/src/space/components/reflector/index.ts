@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { ReflectorComponent } from "./reflector-component";
 import { normalMaps } from "./data";
+import { Assets } from "../../../internal/resources/assets";
 
 export type { ReflectorComponentData } from "./reflector-data";
 
@@ -13,7 +14,7 @@ export class ReflectorComponentFactory extends DefaultComponentFactory<Reflector
     static info = {
         type: "reflector",
         title: "Reflector",
-        image: "https://cyber.mypinata.cloud/ipfs/QmdPukshr3Xwe2vuNkaQYFt46LxLSpDnn2LKYF1Nxiiz36?filename=reflector.png",
+        image: Assets.icons.reflector,
         singleton: true,
         required: false,
         transform: {

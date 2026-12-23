@@ -31,7 +31,7 @@ export const envmaps = {
 export const envmapPresets = [
     {
         name: "Scene",
-        image: "/components/envmap.png",
+        image: Assets.icons.envmap,
         data: {
             options: { type: "scene" },
         },

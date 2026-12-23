@@ -1,5 +1,5 @@
 import { readFile, writeFile, rename, access, mkdir } from "node:fs/promises";
-import { join, dirname, resolve } from "node:path";
+import { join, dirname, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 
 export async function readJsonFile<T>(filePath: string): Promise<T> {
@@ -26,7 +26,7 @@ export async function fileExists(filePath: string): Promise<boolean> {
 export function resolveProjectPath(projectDir: string, ...segments: string[]): string {
   const resolved = resolve(projectDir, ...segments);
   const normalizedProject = resolve(projectDir);
-  if (!resolved.startsWith(normalizedProject)) {
+  if (resolved !== normalizedProject && !resolved.startsWith(normalizedProject + sep)) {
     throw new Error(`Path traversal detected: ${segments.join("/")} escapes project directory`);
   }
   return resolved;

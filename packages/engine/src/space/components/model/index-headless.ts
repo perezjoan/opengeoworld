@@ -1,5 +1,6 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { ModelComponentHeadless } from "./model-component-headless";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class ModelComponentFactoryHeadless extends DefaultComponentFactory<ModelComponentHeadless> {
@@ -8,8 +9,7 @@ export class ModelComponentFactoryHeadless extends DefaultComponentFactory<Model
   static info = {
     type: "model",
     title: "Model",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmdMuK7WHQtmhRWK5weDfdptXg6iSnu9Rox2wfYqGkFNBd",
+    image: Assets.icons.model,
     transform: true,
     draggable: true,
   };

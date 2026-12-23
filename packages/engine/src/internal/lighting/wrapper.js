@@ -19,6 +19,7 @@ import {
   SET_SHADOW_NEEDS_UPDATE,
   CAMERA_LAYERS,
   IS_EDIT_MODE,
+  STATIC_SHADOW_LIGHTS,
 } from "../constants";
 import FBOHelper from "../utils/globals/fbo-helper";
 import emitter from "../engine-emitter";
@@ -112,6 +113,8 @@ export default class LightingWrapper extends Object3D {
     // Static shadow only updates when needsUpdate is set to true
     this.directionalLight.shadow.autoUpdate = false;
 
+    STATIC_SHADOW_LIGHTS.add(this.directionalLight);
+
     if (IS_EDIT_MODE != true) {
       this.directionalLight.matrixAutoUpdate = false;
     }
@@ -195,6 +198,30 @@ export default class LightingWrapper extends Object3D {
       this.needsRender = true;
 
       this.addEvents();
+    }
+  }
+
+  /**
+   * FPS: a sun of intensity 0 lights nothing, but its two lights still cost
+   * two shadow passes and a longer shader on every material. They leave the
+   * scene until the intensity goes up (the studio always keeps them).
+   */
+  setSunInScene(value) {
+    const objects = [
+      this.directionalLight,
+      this.directionalLight.target,
+      this.directionalLightRealTime,
+      this.directionalLightRealTime.target,
+    ];
+
+    if ((this.directionalLight.parent === this) === value) return;
+
+    if (value) {
+      this.add(...objects);
+
+      this.needsRender = true;
+    } else {
+      this.remove(...objects);
     }
   }
 
@@ -307,6 +334,19 @@ export default class LightingWrapper extends Object3D {
     if (this.opts.enabled) {
       this.activate();
 
+      this.applyLook();
+
+      const sunInScene =
+        IS_EDIT_MODE == true || this.showHelper || this.opts.intensity !== 0;
+
+      this.setSunInScene(sunInScene);
+
+      if (!sunInScene) {
+        SET_SHADOW_NEEDS_UPDATE(false);
+
+        return;
+      }
+
       // this.showHelper = false;
 
       this.toggleHelpers();
@@ -341,8 +381,6 @@ export default class LightingWrapper extends Object3D {
       }
 
       this.directionalLight.intensity = this.opts.intensity * Math.PI;
-
-      this.applyLook();
 
       this.directionalLight.target.position.copy(
         this.directionalLight.position
@@ -403,9 +441,10 @@ export default class LightingWrapper extends Object3D {
   applyLook() {
     const o = this.opts;
 
-    if (o.color && o.color !== this._color) {
-      this._color = o.color;
-      this.directionalLight.color.set(o.color);
+    const color = o.color || "#ffffff";
+    if (color !== this._color) {
+      this._color = color;
+      this.directionalLight.color.set(color);
     }
 
     this.ambientLight.intensity = (o.ambient ?? 0.5) * Math.PI;
@@ -538,6 +577,10 @@ export default class LightingWrapper extends Object3D {
   dispose() {
     this.removeEvents();
 
+    if (this.directionalLight) {
+      STATIC_SHADOW_LIGHTS.delete(this.directionalLight);
+    }
+
     this.desactivate(true);
 
     if (this.directionalLight) {
@@ -560,9 +603,11 @@ export default class LightingWrapper extends Object3D {
       this.directionalLightRealTime = null;
     }
 
-    this.remove(this.ambientLight);
+    if (this.ambientLight) {
+      this.remove(this.ambientLight);
 
-    this.ambientLight.dispose();
+      this.ambientLight.dispose();
+    }
 
     this.ambientLight = null;
 

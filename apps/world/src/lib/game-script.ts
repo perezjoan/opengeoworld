@@ -11,16 +11,16 @@ import {
   Interactions,
   Processors,
   withProcessors,
-} from "@opengeoworld/engine";
+} from "@reliefjs/engine";
 import {
+  DroneFlight,
   Mover,
   ThirdPersonCameraRig,
   createMoverAnimStateMachine,
-} from "@opengeoworld/engine/controls";
-import type { MoverAnimLocomotionState } from "@opengeoworld/engine/controls";
+} from "@reliefjs/engine/controls";
+import type { MoverAnimLocomotionState } from "@reliefjs/engine/controls";
 import * as THREE from "three";
 import { Vector3 } from "three";
-import { createDrone, type Drone } from "@/lib/drone";
 import { createWater, type Water } from "@/lib/water";
 // people walking and cars driving: the same module as the web app's preview (plain JS, takes our three.js)
 import { createTraffic } from "../../../web/src/traffic.js";
@@ -134,13 +134,11 @@ function getLandingClip(
 const SPEED = 15;
 const SPRINT_BOOST = 1.5;
 const GRAVITY = -1.81;
-/** Horizontal speed multiplier while flying. */
-const FLY_BOOST = 2.5;
-/** Climb / descend speed while flying (same per-step units as the mover's x/z). */
+/** Drone speed, and its climb / descend speed (m/s). */
+const FLY_SPEED = 37.5;
 const FLY_VERTICAL_SPEED = 14;
-/** Near zero while flying so the camera keeps up vertically (rig default 0.17). */
-const CAMERA_ALTITUDE_SMOOTHING = 0.17;
-const FLYING_ALTITUDE_SMOOTHING = 0.01;
+/** Furthest the camera zooms out on foot. */
+const WALK_MAX_ZOOM = 10;
 /** Drone camera: distance behind the drone, and the initial downward tilt for the overview. */
 const DRONE_CAMERA_DISTANCE = 16;
 // Polar angle of the overview camera (0 = straight above the drone, PI/2 = level).
@@ -175,9 +173,8 @@ export class GameScript {
   private mover: Mover | null = null;
   private animStateMachine: ReturnType<typeof createMoverAnimStateMachine> | null = null;
   private controlsActive = false;
-  private flying = false;
   private postTimer = 0;
-  private drone: Drone | null = null;
+  private drone: DroneFlight | null = null;
   private water: Water | null = null;
   private traffic: ReturnType<typeof createTraffic> | null = null;
   private startInDrone = false;
@@ -212,12 +209,8 @@ export class GameScript {
     // Input system
     this.inputs = createInputs(GAMEPLAY_INPUTS);
 
-    // Drone for fly mode (hidden until F)
-    this.drone = createDrone();
-    this.space.add(this.drone.object);
-
     // Animated water for the place's rivers and lakes
-    this.water = createWater(place?.meta.water ?? [], `${BASE_PATH}/engine-assets`);
+    this.water = createWater(place?.meta.water ?? [], `${BASE_PATH}/assets/textures/waterNormals.jpg`);
     this.space.add(this.water.object);
 
     // Walkers on the sidewalks and cars on the roads (counts from the population density)
@@ -239,6 +232,7 @@ export class GameScript {
       smoothing: 0.15,
       smoothMethod: "orbit",
     });
+    this.cameraRig.maxZoom = WALK_MAX_ZOOM;
 
     // Mover
     this.mover = new Mover({
@@ -257,8 +251,21 @@ export class GameScript {
         duration: 1,
         maxJumps: 2,
         coyoteTime: Infinity,
-        maxFallSpeed: 20,
       },
+    });
+
+    // The engine's drone, for fly mode (hidden until F): it swaps the avatar's model for a
+    // quadcopter on the same physics body, so it still collides with buildings.
+    this.drone = new DroneFlight({
+      avatar: this._player,
+      mover: this.mover,
+      parent: this.space,
+      camera: Camera.current,
+      cameraRig: this.cameraRig,
+      gravity: GRAVITY,
+      speed: FLY_SPEED,
+      climbSpeed: FLY_VERTICAL_SPEED,
+      cameraDistance: DRONE_CAMERA_DISTANCE,
     });
 
     // Animation state machine
@@ -335,6 +342,8 @@ export class GameScript {
     this.animStateMachine = null;
     this.traffic?.dispose();
     this.traffic = null;
+    this.drone?.dispose();
+    this.drone = null;
     this.mover?.dispose();
     this.mover = null;
     this.cameraRig?.dispose();
@@ -362,32 +371,19 @@ export class GameScript {
     if (this.animStateMachine) this.animStateMachine.enabled = val;
   }
 
-  /**
-   * Fly mode = drone mode: the avatar is swapped for a drone (same physics body, so it still
-   * collides with buildings); gravity off, Space climbs, Shift descends, faster horizontal speed.
-   */
+  private get flying() {
+    return this.drone?.flying ?? false;
+  }
+
+  /** Drone <-> on foot. While flying Space climbs and Shift descends. */
   toggleFlying() {
     if (this.controlsActive) this.setFlyingState(!this.flying);
   }
 
   private setFlyingState(on: boolean) {
-    if (this.flying === on) return;
-    this.flying = on;
+    if (!this.drone || this.flying === on) return;
+    this.drone.toggle(on);
     setFlying(on);
-    this.drone?.setActive(on);
-    // Hide only the model: the camera rig stops aiming at targets whose `visible` is false.
-    this._player?.setModelVisible(!on);
-    if (this.cameraRig) {
-      this.cameraRig.altitudeSmoothing = on ? FLYING_ALTITUDE_SMOOTHING : CAMERA_ALTITUDE_SMOOTHING;
-      // Drone: camera further back for an overview; on foot: close third-person view.
-      this.cameraRig.maxZoom = on ? 40 : 10;
-      this.cameraRig.setZoom(on ? DRONE_CAMERA_DISTANCE : 5);
-    }
-    if (!this.mover) return;
-    this.mover.gravity = on ? 0 : GRAVITY;
-    const v = this.mover.velocity;
-    v.y = 0;
-    this.mover.setVelocity(v);
   }
 
   /**
@@ -466,38 +462,29 @@ export class GameScript {
 
     const moveDir = this.inputs.Move.readValue();
     const shift = this.inputs.Sprint.isPressed;
-    const speed = this.flying ? SPEED * FLY_BOOST : shift ? SPEED * SPRINT_BOOST : SPEED;
 
     const lookDelta = this.inputs.Look.readValue();
     const zoomDelta = this.inputs.Zoom.readValue();
 
     this.cameraRig?.rotate(lookDelta.x, lookDelta.y);
     this.cameraRig?.zoom(zoomDelta * 0.1);
-    this.mover.move(moveDir.x, moveDir.y, speed);
 
     if (this.flying) {
-      // Gravity is off: we set the climb rate ourselves (per step, like the mover's x/z).
-      const climb = (this.inputs.Jump.isPressed ? 1 : 0) - (shift ? 1 : 0);
-      const v = this.mover.velocity;
-      v.y = climb * FLY_VERTICAL_SPEED * dt;
-      this.mover.setVelocity(v);
-    } else if (this.inputs.Jump.wasJustPressed) {
-      this.mover.startJump();
+      this.drone.fixedUpdate(dt, { moveX: moveDir.x, moveY: moveDir.y, up: this.inputs.Jump.isPressed, down: shift });
+      this.animStateMachine?.forceState("idle"); // the avatar is hidden
+      return;
     }
 
+    this.mover.move(moveDir.x, moveDir.y, shift ? SPEED * SPRINT_BOOST : SPEED);
+    if (this.inputs.Jump.wasJustPressed) this.mover.startJump();
     this.mover.update(dt);
-    // Hovering holds idle; otherwise the usual locomotion/air states.
-    if (this.flying && !this.mover.isMoving) this.animStateMachine?.forceState("idle");
-    else this.animStateMachine?.update(dt);
+    this.animStateMachine?.update(dt);
   };
 
   // Called every frame when game is running (via space.use)
   onUpdate = (dt: number) => {
     this.postPosition(dt);
-    if (this.drone && this._player) {
-      const dir = Camera.current?.getWorldDirection(new Vector3());
-      this.drone.update(dt, this._player.position, dir ? Math.atan2(dir.x, dir.z) : 0);
-    }
+    this.drone?.update(dt);
     this.water?.update(dt);
     if (this.traffic && Camera.current) this.traffic.update(dt, Camera.current);
   };

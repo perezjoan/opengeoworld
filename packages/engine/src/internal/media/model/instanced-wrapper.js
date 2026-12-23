@@ -44,6 +44,9 @@ export default class InstancedModelWrapper extends Object3D {
                 first.copyInstances = [];
             } else {
                 first.copyInstances.push(instance);
+
+                // the other meshes of the model are drawn with the first one's buffers
+                instance.bufferWrapper = first;
             }
 
             i++;
@@ -176,6 +179,24 @@ export default class InstancedModelWrapper extends Object3D {
 
             i++;
         }
+    }
+
+    /**
+     * FPS: the meshes in here never move (each copy's transform lives in the
+     * instance buffers), so their matrices are only worked out once.
+     */
+    updateMatrixWorld(force) {
+        if (this._matricesDone && !force && !this.matrixWorldNeedsUpdate) return;
+
+        super.updateMatrixWorld(force);
+
+        this._matricesDone = true;
+    }
+
+    add(...objects) {
+        this._matricesDone = false;
+
+        return super.add(...objects);
     }
 
     dispose() {

@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { WaveComponent } from "./wave-component";
 import { WaveFactory } from "../../../internal/wave";
+import { Assets } from "../../../internal/resources/assets";
 
 /**
  * @internal
@@ -11,8 +12,7 @@ export class WaveComponentFactory extends DefaultComponentFactory<WaveComponent>
   static info = {
     type: "wave",
     title: "Wave",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmWvKkHzUEX4P6WTPhY3exVyhMMz1kUJDPh19c3xyhtxJM",
+    image: Assets.icons.wave,
     draggable: true,
   };
 

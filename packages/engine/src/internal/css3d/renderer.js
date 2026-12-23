@@ -85,7 +85,9 @@ class CSS3D {
     }
 
     set active(val) {
-        if (val === this._active) return;
+        // Also retry while the layer is not in the page yet: the first frames can run before the game canvas is mounted,
+        // and the layer then never joined the page (iframe / YouTube components stayed invisible, Party TV 2026-12-22).
+        if (val === this._active && (!val || this.renderer.domElement.parentElement || !CANVAS.parentElement)) return;
 
         this._active = val;
 

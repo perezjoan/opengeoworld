@@ -1,5 +1,6 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { BatchComponent } from "./batch-component";
+import { Assets } from "../../../internal/resources/assets";
 // import { BirdFactory } from "../../../internal/bird";
 
 // import { DefaultComponentFactory } from "../../abstract/default-component-factory";
@@ -17,7 +18,7 @@ export class BatchComponentFactory extends DefaultComponentFactory<BatchComponen
     static info = {
         type: "batch",
         title: "Batch",
-        image: "https://cyber.mypinata.cloud/ipfs/QmNXXDpHzigkpD9vwPYDcF8mi7zvY4z953mC92ak2aVmec?filename=batch.png",
+        image: Assets.icons.batch,
         description: "Groups rendering tasks to boost performances",
         studioTab: "worldSettings",
         tipNeeded: true,

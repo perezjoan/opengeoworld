@@ -923,6 +923,8 @@ export class ComponentManager extends AugmentedGroup {
       this.destroy(c);
     });
 
+    this._audioManager.dispose();
+
     // =< ===
 
     this._components = null;

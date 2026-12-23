@@ -62,11 +62,36 @@ import { withUnlitEmissive, applyUnlitEmissive } from "./unlit-emissive";
 
 const instanceOpacityPlugin = new InstanceOpacityPlugin();
 
+/**
+ * Model units: a see-through surface bigger than this (a shop window, a glass
+ * pane over a poster, an aquarium wall) is drawn before the smaller see-through
+ * things (flames, glows, decals). They write no depth, so three.js orders them
+ * by their centre only, and a big pane's centre says little about where it is:
+ * from many angles it counted as nearer and was painted over a flame in front.
+ */
+const LARGE_TRANSPARENT_RADIUS = 15;
+
+function setTransparentDrawOrder(mesh, geometry, material) {
+  const m = Array.isArray(material) ? material[0] : material;
+  if (!m || m.transparent !== true || m.depthWrite !== false) return;
+  // instanced geometry: originalSphere is its own; boundingSphere is rewritten every frame
+  let sphere = geometry.originalSphere;
+  if (sphere == null) {
+    if (geometry.boundingSphere == null) geometry.computeBoundingSphere();
+    sphere = geometry.boundingSphere;
+  }
+  if (sphere != null && sphere.radius > LARGE_TRANSPARENT_RADIUS) mesh.renderOrder = -1;
+}
+
 class ModelPipeline {
   // assign for VRMS
 
   get(mesh, geometry, originalMaterial, opts) {
     var newMesh = mesh;
+
+    // Pictures far out in the sky (planets): no distance haze, it would hide them.
+    // The copies below take this over from the original material.
+    if (originalMaterial?.name?.startsWith("SKY_")) originalMaterial.fog = false;
 
     if (opts.instance) {
       return this.assingModelInstance(
@@ -286,6 +311,8 @@ class ModelPipeline {
 
     newMesh.frustumCulled = false;
 
+    setTransparentDrawOrder(newMesh, newMesh.geometry, originalMaterial);
+
     newMesh.matrixAutoUpdate = false;
 
     newMesh.matrixWorldAutoUpdate = false;
@@ -421,6 +448,8 @@ class ModelPipeline {
 
       newMesh.layers.set(CAMERA_LAYERS.DYNAMIC);
     }
+
+    setTransparentDrawOrder(newMesh, geometry, originalMaterial);
 
     return newMesh;
   }

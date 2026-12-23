@@ -23,6 +23,7 @@ import emitter from "../engine-emitter";
 import { EngineEvents } from "../engine-events";
 
 import PipeLineMesh from "../pipeline/pipeline-mesh";
+import { MIRROR_OBJECTS } from "../constants";
 
 class Reflector extends PipeLineMesh {
   constructor(geometry, options) {
@@ -135,7 +136,9 @@ class Reflector extends PipeLineMesh {
 
       // Avoid rendering when reflector is facing away
 
-      if (view.dot(normal) > 0) return;
+      // `!(<= 0)` also skips a non-finite (NaN) transform, whose mirror
+      // camera would cull nothing and re-draw the whole scene.
+      if (!(view.dot(normal) <= 0)) return;
 
       // console.log('return')
 
@@ -305,7 +308,10 @@ class Reflector extends PipeLineMesh {
 
     const _destroy = this.destroy;
 
+    MIRROR_OBJECTS.add(this);
+
     this.destroy = function () {
+      MIRROR_OBJECTS.delete(scope);
       renderTarget.dispose();
       scope.material.dispose();
 

@@ -1,5 +1,6 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { ParticlesComponent } from "./particles-component";
+import { Assets } from "../../../internal/resources/assets";
 
 
 // Register all built-in particle behaviors
@@ -14,8 +15,7 @@ export class ParticlesComponentFactory extends DefaultComponentFactory<Particles
   static info = {
     type: "particles",
     title: "particles",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmYzQWNkreX2MrypGBWPEUzWLxA2BLjGhegxvZrAq9CLUC",
+    image: Assets.icons.particles,
     hidden: true,
     draggable: true,
     transform: true,

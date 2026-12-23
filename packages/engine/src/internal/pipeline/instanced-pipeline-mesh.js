@@ -3,6 +3,23 @@ import { EngineEvents } from "../engine-events";
 import InstancedMeshWrapper from "./instance-mesh-wrapper";
 import PipelineMesh from "./pipeline-mesh";
 import Camera from "../../camera";
+import { Box3, Matrix4, Quaternion, Sphere, Vector3 } from "three";
+import Occlusion from "../occlusion";
+import { FPS_FLAGS } from "../constants";
+import { isFullShadowRefresh } from "./instanced-geometry";
+
+const _center = new Vector3();
+const _box = new Box3();
+const _matrix = new Matrix4();
+const _quaternion = new Quaternion();
+const _scale = new Vector3();
+
+/** What the instance buffers hold for a wrapper, to notice when it changes. */
+function sameState(a, b) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+
+  return true;
+}
 
 export default class InstancedPipelineMesh extends PipelineMesh {
   constructor(geometry, material, opts) {
@@ -133,6 +150,10 @@ export default class InstancedPipelineMesh extends PipelineMesh {
       this.visible = false;
 
       // Note: _lods visibility is now handled by LODInstancedGroup for LOD meshes
+    } else if (!this._isInViewOwnBounds(camera)) {
+      // FPS: per-mesh frustum cull with this mesh's own bounds. Only the
+      // draw is skipped; the shared instance buffers stay untouched.
+      this.visible = false;
     } else {
       this.visible = true;
 
@@ -140,6 +161,36 @@ export default class InstancedPipelineMesh extends PipelineMesh {
     }
 
     // console.log( this._closestDistance)
+  }
+
+  _isInViewOwnBounds(camera) {
+    if (FPS_FLAGS.meshCull == false) return true;
+
+    const geometry = this.geometry;
+
+    if (geometry.useFrustumCulling == false) return true;
+
+    if (geometry.anyWrapperOwnSphereInFrustum == null) return true;
+
+    // custom whole-geometry test (particles): its own bounds are not the
+    // mesh's, keep the per-instance result
+    if (geometry.useUniqueFrustumTestFunction != null) return true;
+
+    // the static shadow map is about to be redrawn: it needs every mesh
+    if (isFullShadowRefresh()) return true;
+
+    const source = geometry.copyBuffer != null ? geometry.copyBuffer : geometry;
+
+    const wrappers = source.visibleWrappers;
+
+    // octree sorter / non-sorted path: no visible list, keep old behaviour
+    if (wrappers == null || source.useSorting == false || source.sorter != null) {
+      return true;
+    }
+
+    const frustum = camera && camera.frustum ? camera.frustum : Camera._frustum;
+
+    return geometry.anyWrapperOwnSphereInFrustum(wrappers, frustum, camera);
   }
 
   add(opts) {
@@ -162,6 +213,8 @@ export default class InstancedPipelineMesh extends PipelineMesh {
 
       this.usedIndexes.push(index);
     }
+
+    this._dropSingle();
 
     const instance = new InstancedMeshWrapper(this, this.geometry, index, opts);
 
@@ -197,10 +250,219 @@ export default class InstancedPipelineMesh extends PipelineMesh {
       return;
     }
 
+    this._dropSingle();
+
     this.instances.splice(index, 1);
   }
 
+  _dropSingle() {
+    const single = this._single;
+
+    if (single?.slot != null) {
+      Occlusion.removeWall(this);
+      Occlusion.release(single.slot);
+    }
+
+    this._single = null;
+  }
+
+  /** Tells the wall check where the one instance is. Things that move are no walls. */
+  _placeSingle(single) {
+    const { geometry, wrapper } = single;
+
+    if (single.slot == null) {
+      single.slot = Occlusion.track();
+      single.places = 0;
+      single.isWall = false;
+    }
+
+    single.places++;
+
+    if (geometry.boundingBox == null) geometry.computeBoundingBox();
+
+    if (geometry.boundingBox == null || geometry.boundingBox.isEmpty()) {
+      Occlusion.clear(single.slot);
+      return;
+    }
+
+    _matrix.compose(
+      wrapper.position,
+      geometry.getWrapperQuaternion(_quaternion, wrapper),
+      geometry.getWrapperScale(_scale, wrapper)
+    );
+
+    Occlusion.setBox(
+      single.slot,
+      _box.copy(geometry.boundingBox).applyMatrix4(_matrix)
+    );
+  }
+
+  /**
+   * Can the one instance of this mesh take the short way (_updateSingle)?
+   * Only plain meshes: position, rotation, scale, opacity and simple plugin
+   * numbers. Everything else (text, particles, LODs, shadows...) is left to sort().
+   */
+  _prepareSingle() {
+    const geometry = this.geometry;
+    const opts = geometry.opts ?? {};
+    const own = this.instances[0];
+    const wrapper = geometry.copyBuffer != null ? own.bufferWrapper : own;
+
+    const single = { geometry, wrapper, usable: false };
+
+    this._single = single;
+
+    if (
+      wrapper == null ||
+      wrapper.rotation == null ||
+      wrapper.customFrustumTest != null ||
+      geometry.isLOD ||
+      geometry.sorter != null ||
+      geometry.useSorting == false ||
+      geometry.useFrustumCulling == false ||
+      geometry.useUniqueFrustumTestFunction != null ||
+      geometry.vrmScale == true ||
+      geometry.useInstancedColor ||
+      !(geometry.originalSphere?.radius >= 0) ||
+      opts.rotationY == true ||
+      opts.atlas ||
+      opts.animations ||
+      this.sort !== InstancedPipelineMesh.prototype.sort
+    ) {
+      return single;
+    }
+
+    single.attributes = (opts.plugins ?? []).flatMap((plugin) =>
+      Object.keys(plugin.attributes ?? {})
+    );
+
+    if (single.attributes.some((name) => typeof wrapper[name] !== "number")) {
+      return single;
+    }
+
+    single.usable = true;
+    single.filled = false;
+    single.sphere = new Sphere();
+    single.keepSmall = wrapper.opts?.keepSmall === true;
+    single.state = new Float64Array(11 + single.attributes.length).fill(NaN);
+    single.next = new Float64Array(single.state.length);
+
+    return single;
+  }
+
+  /**
+   * FPS: most meshes of a world have one instance that never moves. Once its
+   * buffers are filled only its visibility has to be worked out; sort() used
+   * to fill and upload them again every frame, for thousands of meshes.
+   * Returns false when sort() must run.
+   */
+  _updateSingle(camera) {
+    if (this.instances.length !== 1 || camera == null) return false;
+
+    let single = this._single;
+
+    if (single == null || single.geometry !== this.geometry) {
+      this._dropSingle();
+      single = this._prepareSingle();
+    }
+
+    const { wrapper } = single;
+
+    if (
+      single.usable === false ||
+      wrapper.dynamicShadow ||
+      FPS_FLAGS.meshCull == false ||
+      FPS_FLAGS.maxDistance !== Infinity ||
+      isFullShadowRefresh()
+    ) {
+      single.filled = false;
+      return false;
+    }
+
+    const geometry = this.geometry;
+
+    // a wrapper may follow a component
+    if (geometry.copyBuffer == null) wrapper.updateFromSource();
+
+    const { position, rotation, scale } = wrapper;
+    const next = single.next;
+
+    next[0] = position.x;
+    next[1] = position.y;
+    next[2] = position.z;
+    next[3] = rotation[0];
+    next[4] = rotation[1];
+    next[5] = rotation[2];
+    next[6] = rotation[3];
+    next[7] = scale.x;
+    next[8] = scale.y;
+    next[9] = scale.z;
+    next[10] = wrapper.opacity;
+
+    for (let i = 0; i < single.attributes.length; i++) {
+      next[11 + i] = wrapper[single.attributes[i]];
+    }
+
+    if (!sameState(single.state, next)) {
+      single.next = single.state;
+      single.state = next;
+      single.filled = false;
+
+      geometry.computeWrapperOwnSphere(single.sphere, wrapper);
+
+      this._placeSingle(single);
+    }
+
+    const shown = wrapper.visible != false && wrapper.opacity != 0;
+
+    if (single.isWall !== (shown && single.places === 1)) {
+      single.isWall = !single.isWall;
+
+      if (single.isWall) Occlusion.addWall(this);
+      else Occlusion.removeWall(this);
+    }
+
+    // the meshes sharing these buffers need them, even if this one is out of view
+    if (geometry.isBufferSource) {
+      if (single.filled === false) return false;
+
+      geometry.updateProjection(camera);
+    }
+
+    const frustum = camera.frustum ? camera.frustum : Camera._frustum;
+
+    if (
+      !shown ||
+      (camera === Camera.current && Occlusion.isHidden(single.slot)) ||
+      !geometry.isOwnSphereInView(single.sphere, frustum, camera, single.keepSmall)
+    ) {
+      this.visible = false;
+      return true;
+    }
+
+    if (single.filled === false) return false;
+
+    this.visible = true;
+
+    // same depth as geometry.computeClosestDistance, for the draw order
+    _center.copy(single.sphere.center);
+
+    if (camera.projScreenMatrix != null) {
+      _center.applyMatrix4(camera.projScreenMatrix);
+    } else {
+      _center
+        .applyMatrix4(camera.matrixWorldInverse)
+        .applyMatrix4(camera.projectionMatrix);
+    }
+
+    this._closestDistance = _center.z;
+
+    return true;
+  }
+
   _update(scene, camera, force = false) {
+    if (!force && this._updateSingle(camera)) return;
+
     let parent = this;
 
     while (parent.parent !== null) {
@@ -209,6 +471,12 @@ export default class InstancedPipelineMesh extends PipelineMesh {
 
     if (parent != null && parent == scene) {
       this.sort(camera, force);
+
+      const single = this._single;
+
+      if (!force && single?.usable && this.instances.length === 1) {
+        single.filled = this.geometry._maxInstanceCount === 1 && !isFullShadowRefresh();
+      }
     }
   }
 
@@ -221,6 +489,8 @@ export default class InstancedPipelineMesh extends PipelineMesh {
   }
 
   dispose() {
+    this._dropSingle();
+
     this.removeEvents();
 
     super.dispose();

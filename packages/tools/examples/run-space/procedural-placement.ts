@@ -1,4 +1,4 @@
-import { defineSpaceProgram } from "@opengeoworld/tools/space";
+import { defineSpaceProgram } from "@reliefjs/tools/space";
 
 const templateId = "platform-template";
 const gapX = 1.5;

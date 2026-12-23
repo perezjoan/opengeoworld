@@ -65,8 +65,8 @@ function colorToHex(color: { r: number; g: number; b: number }): string {
 }
 
 async function loadGLTF(filePath: string): Promise<any> {
-  const { GLTFLoader } = require("@opengeoworld/engine/internal/resources/loaders/gltf-loader");
-  const { NodeDracoLoader } = require("@opengeoworld/engine/internal/resources/loaders/node-draco-loader");
+  const { GLTFLoader } = require("@reliefjs/engine/internal/resources/loaders/gltf-loader");
+  const { NodeDracoLoader } = require("@reliefjs/engine/internal/resources/loaders/node-draco-loader");
 
   const loader = new GLTFLoader();
   const dracoLoader = new NodeDracoLoader();

@@ -2,6 +2,7 @@ import { DefaultComponentFactory } from "../../abstract/default-component-factor
 import { ModelFactory } from "../../../internal/media/model";
 import { ModelComponent } from "./model-component";
 import SpaceFactory from "../..";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class ModelComponentFactory extends DefaultComponentFactory<ModelComponent> {
@@ -10,8 +11,7 @@ export class ModelComponentFactory extends DefaultComponentFactory<ModelComponen
   static info = {
     type: "model",
     title: "Model",
-    image:
-      "https://cyber.mypinata.cloud/ipfs/QmdMuK7WHQtmhRWK5weDfdptXg6iSnu9Rox2wfYqGkFNBd",
+    image: Assets.icons.model,
     transform: true,
     draggable: true,
   };

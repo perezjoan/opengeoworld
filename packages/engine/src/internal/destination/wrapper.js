@@ -4,6 +4,7 @@ import {
   COMPRESSED_SUPPORT,
   DEBUG_PHYSICS,
   GPU_TIER,
+  GPU_TIER_READY,
   IS_MOBILE,
 } from "../constants";
 import { Subsystems } from "../subsystems";
@@ -148,6 +149,8 @@ export default class DestinationWrapper extends Group {
     const { low, mid, high, low_compressed } = paths;
 
     let url = high;
+
+    await GPU_TIER_READY;
 
     // GPU_TIER.tier: 0=low, 1=medium, 2=high, 3=very high
     if (GPU_TIER.tier === 0) {

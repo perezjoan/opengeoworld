@@ -21,7 +21,7 @@ const nextConfig: NextConfig = {
   trailingSlash: true, // world/ -> world/index.html on plain static hosting (Apache, OVH)
   images: { unoptimized: true },
   env: { NEXT_PUBLIC_BASE_PATH: basePath },
-  transpilePackages: ["@opengeoworld/engine"],
+  transpilePackages: ["@reliefjs/engine"],
   compiler,
 };
 

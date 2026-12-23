@@ -28,7 +28,7 @@ var DEFAULT_OPTS = {
 
     verticalalign: "center",
 
-    font: "aeonik-bold",
+    font: DEFAULT_FONT,
 
     scale: {x: 1, y:1, z: 1},
 
@@ -51,7 +51,7 @@ var DEFAULT_OPTS = {
 
 import { Subsystems, loadJson } from "../subsystems";
 
-import DATA from './data';
+import DATA, { DEFAULT_FONT, fontId } from './data';
 
 import FontInstancedMesh from './instanced/mesh'
 
@@ -160,6 +160,8 @@ class FontMeshFactory {
         var defaultopts = Object.assign({}, DEFAULT_OPTS);
 
         var options = Object.assign(defaultopts, opts);
+
+        options.font = fontId(options.font);
 
         let args = Object.assign({}, options);
 

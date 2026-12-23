@@ -22,6 +22,23 @@ function hashCode(str) {
       (((prevHash << 5) - prevHash) + currVal.charCodeAt(0))|0, 0);
   }
 
+/** Options of these classes that three's own materials may not know: it would warn about each of them. */
+const EXTRA_OPTIONS = ["plugins", "chunks", "uniforms", "defines", "vertexShaderHooks", "fragmentShaderHooks"];
+const plainMaterials = new Map();
+
+function ownOptions(Base, opts) {
+    if (!EXTRA_OPTIONS.some((key) => key in opts)) return opts;
+
+    if (!plainMaterials.has(Base)) plainMaterials.set(Base, new Base());
+
+    const plain = plainMaterials.get(Base);
+    const known = { ...opts };
+
+    for (const key of EXTRA_OPTIONS) if (plain[key] === undefined) delete known[key];
+
+    return known;
+}
+
 let cache = {}
 
 let isGlobalFogPatchInstalled = false;
@@ -280,9 +297,10 @@ let setOnBeforeCompile = (material, name = null ) => {
             }
         }
 
-        if (shader.defines == null) {
-            shader.defines = {};
-        }
+        // A copy: these are the material's own defines. Writing into them changed
+        // the material after its first build, so three built its shader again on
+        // the first frame that drew it.
+        shader.defines = Object.assign({}, shader.defines);
 
         if (material._data.defines) {
 
@@ -501,7 +519,7 @@ export var ShaderOverride = function () {
 
 export class ShadowMaterial extends THREE.ShadowMaterial {
     constructor(opts = {}) {
-        super(opts);
+        super(ownOptions(THREE.ShadowMaterial, opts));
 
         this._data = opts;
 
@@ -513,7 +531,7 @@ export class ShadowMaterial extends THREE.ShadowMaterial {
 
 export class MeshBasicMaterial extends THREE.MeshBasicMaterial {
     constructor(opts = {}) {
-        super(opts);
+        super(ownOptions(THREE.MeshBasicMaterial, opts));
 
         this._data = opts;
 
@@ -525,7 +543,7 @@ export class MeshBasicMaterial extends THREE.MeshBasicMaterial {
 
 export class LineBasicMaterial extends THREE.LineBasicMaterial {
     constructor(opts = {}) {
-        super(opts);
+        super(ownOptions(THREE.LineBasicMaterial, opts));
 
         this._data = opts;
 
@@ -538,7 +556,7 @@ export class LineBasicMaterial extends THREE.LineBasicMaterial {
 
 export class MeshToonMaterial extends THREE.MeshToonMaterial {
     constructor(opts = {}) {
-        super(opts);
+        super(ownOptions(THREE.MeshToonMaterial, opts));
 
         this._data = opts;
 
@@ -853,7 +871,7 @@ export class MeshToonMaterial extends THREE.MeshToonMaterial {
 
 export class MeshLambertMaterial extends THREE.MeshLambertMaterial {
     constructor(opts = {}) {
-        super(opts);
+        super(ownOptions(THREE.MeshLambertMaterial, opts));
 
         this._data = opts;
 
@@ -1169,7 +1187,7 @@ export class MeshLambertMaterial extends THREE.MeshLambertMaterial {
 
 export class MeshStandardMaterial extends THREE.MeshStandardMaterial {
     constructor(opts = {}) {
-        super(opts);
+        super(ownOptions(THREE.MeshStandardMaterial, opts));
 
         this._data = opts;
 
@@ -1490,7 +1508,7 @@ export class MeshShadowMaterial extends THREE.MeshDepthMaterial {
 
         opts.depthPacking = THREE.RGBADepthPacking;
 
-        super(opts);
+        super(ownOptions(THREE.MeshDepthMaterial, opts));
 
         this._data = opts;
 
@@ -1506,7 +1524,7 @@ export class MeshShadowMaterial extends THREE.MeshDepthMaterial {
 export class ShaderMaterial extends THREE.ShaderMaterial {
 
     constructor(opts = {}) {
-        super(opts);
+        super(ownOptions(THREE.ShaderMaterial, opts));
 
         this._data = opts;
 

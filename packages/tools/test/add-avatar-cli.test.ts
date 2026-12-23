@@ -5,7 +5,7 @@ import {
   copyFixture,
   extractLastJson,
   makeTempProjectDir,
-  pepeVrmFixture,
+  avatarFixture,
   publicPathFromUrl,
   runCli,
 } from "./support/cli-test-helpers";
@@ -13,10 +13,10 @@ import {
 describe("add-avatar CLI", () => {
   it("adds an avatar without requiring a .vrm suffix", () => {
     const projectDir = makeTempProjectDir();
-    const relativeSourcePath = path.join("avatars", "pepe-vrm.glb");
+    const relativeSourcePath = path.join("avatars", "avatar.glb");
 
     copyFixture(
-      pepeVrmFixture,
+      avatarFixture,
       path.join(projectDir, relativeSourcePath),
     );
 
@@ -34,7 +34,7 @@ describe("add-avatar CLI", () => {
       name: string;
     }>(stdout);
 
-    expect(result.name).toBe("pepe-vrm.glb");
+    expect(result.name).toBe("avatar.glb");
     expect(fs.existsSync(publicPathFromUrl(projectDir, result.url))).toBe(true);
     expect(
       fs.existsSync(publicPathFromUrl(projectDir, result.urlCompressed)),
@@ -62,10 +62,10 @@ describe("add-avatar CLI", () => {
 
   it("honors the --name override", () => {
     const projectDir = makeTempProjectDir();
-    const relativeSourcePath = path.join("avatars", "pepe-vrm.glb");
+    const relativeSourcePath = path.join("avatars", "avatar.glb");
 
     copyFixture(
-      pepeVrmFixture,
+      avatarFixture,
       path.join(projectDir, relativeSourcePath),
     );
 

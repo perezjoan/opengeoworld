@@ -1,4 +1,4 @@
-export { AssetResolver } from "./asset-resolver";
+export { AssetResolver, DEFAULT_ENGINE_ASSETS_BASE } from "./asset-resolver";
 export {
   configureDefaultLoadingManager,
   createTypedLoadingManager,

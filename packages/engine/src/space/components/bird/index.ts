@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { BirdComponent } from "./bird-component";
 import { BirdFactory } from "../../../internal/bird";
+import { Assets } from "../../../internal/resources/assets";
 
 // import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 // import { PlatformComponent } from "./platformcomponent";
@@ -16,7 +17,7 @@ export class BirdComponentFactory extends DefaultComponentFactory<BirdComponent>
     static info = {
         type: "bird",
         title: "Bird",
-        image: "https://cyber.mypinata.cloud/ipfs/QmdCDUBBPQApgDNLZHZH5BKaGoJ1zDjgC3T2V7tBhGUzsH?filename=butterfly.png",
+        image: Assets.icons.bird,
         transform: true,
         draggable: true,
         studioTab: "worldSettings",

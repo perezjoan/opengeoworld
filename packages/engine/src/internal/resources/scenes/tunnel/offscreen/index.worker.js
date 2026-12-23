@@ -8,6 +8,7 @@ self.onmessage = function ( message ) {
 
 		case 'init': 
 
+			// a full address: a worker may run from a blob, where "/path" means nothing
 			self.$starsUrl = data.starsUrl;
 
 			self.offscreenStars = new OffscreenStars( self, data, function(){

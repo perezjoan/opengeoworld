@@ -1,6 +1,6 @@
 // Animated water for the place's rivers and lakes: the web app sends the water polygons (model
 // frame: x east, z = -north, plus a level); we triangulate them and use a glossy physical material
-// with two scrolling normal maps (the engine's generated waterNormals.jpg) and environment
+// with two scrolling normal maps (waterNormals.jpg, made by scripts/gen-water.mjs) and environment
 // reflections. Not part of the collision mesh: the carved terrain below is the river bed.
 import {
   BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, RepeatWrapping,
@@ -20,13 +20,13 @@ export interface Water {
 
 const TILE = 24; // metres per normal-map tile
 
-export function createWater(polygons: WaterPolygon[], engineAssetsBase: string): Water {
+export function createWater(polygons: WaterPolygon[], normalsUrl: string): Water {
   const group = new Group();
   group.name = "water";
   if (!polygons?.length) return { object: group, update() {} };
 
   const loader = new TextureLoader();
-  const n1 = loader.load(`${engineAssetsBase}/textures/waterNormals.jpg`);
+  const n1 = loader.load(normalsUrl);
   n1.wrapS = n1.wrapT = RepeatWrapping;
   n1.colorSpace = NoColorSpace;
   const n2 = n1.clone();

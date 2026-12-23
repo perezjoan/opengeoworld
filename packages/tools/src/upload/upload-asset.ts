@@ -1,6 +1,6 @@
 import { readFile, copyFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { extname, basename, join } from "node:path";
+import { extname, basename, join, resolve } from "node:path";
 import { readJsonFile, writeJsonFile, fileExists, resolveProjectPath, getUploadedAssetsPath } from "../file-utils";
 
 const SUPPORTED_EXTENSIONS = new Set([
@@ -40,7 +40,8 @@ export interface UploadAssetOptions {
 export async function uploadAsset(opts: UploadAssetOptions): Promise<UploadedAsset> {
   const { sourcePath, projectDir, name: customName } = opts;
 
-  const resolvedSource = resolveProjectPath(projectDir, sourcePath);
+  // The file itself can be anywhere; only the copy goes into the project.
+  const resolvedSource = resolve(projectDir, sourcePath);
   if (!(await fileExists(resolvedSource))) {
     throw new Error(`Source file not found: ${sourcePath}`);
   }

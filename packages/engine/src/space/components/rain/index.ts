@@ -1,5 +1,6 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { RainComponent } from "./rain-component";
+import { Assets } from "../../../internal/resources/assets";
 
 export type { RainComponentData } from "./rain-data";
 
@@ -11,7 +12,7 @@ export class RainComponentFactory extends DefaultComponentFactory<RainComponent>
     static info = {
         type: "rain",
         title: "Rain",
-        image: "https://cyber.mypinata.cloud/ipfs/QmPFNnYC2jXH1BQubSoremAJhwhSxwJ5vpAEFjEPLF18Ps?filename=rain.png",
+        image: Assets.icons.rain,
         singleton: true,
         disableLock: true,
     };

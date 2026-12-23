@@ -92,6 +92,21 @@ export class Camera {
     }
 
     /**
+     * @internal
+     * FPS: refresh the culling frustum from the camera's final pose just
+     * before the scene is rendered. The LATE_UPDATE refresh runs before the
+     * follow camera moves (PRE_RENDER), so culling lagged one frame behind
+     * the rendered view (objects could pop in at the screen edges).
+     */
+    refreshFrustumForRender(camera: ThreeCamera) {
+        if (camera !== this._current) return;
+
+        camera.updateMatrixWorld();
+
+        this._update();
+    }
+
+    /**
      * Tests whether an object is within the camera's view frustum
      */
     isInFrustum(object: Object3D): boolean {

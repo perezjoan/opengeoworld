@@ -35,13 +35,6 @@ class AssetsManager {
     //
     constructor() {
         //
-        // Where the engine-assets folder is served (e.g. "/my-site/world/engine-assets"), set
-        // by the host page before the engine loads. Without it: "/engine-assets".
-        const base = (globalThis as any).$engineAssetsBase;
-        if (typeof base === "string" && base) {
-            AssetResolver.configure({ ...AssetResolver.getConfig(), engineAssetsBase: base.replace(/\/+$/, "") });
-        }
-
         const json = (globalThis as any).$engineAssets || assetsJSON;
 
         this._setJSON(json);

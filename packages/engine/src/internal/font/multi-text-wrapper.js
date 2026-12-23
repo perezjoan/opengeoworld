@@ -13,7 +13,7 @@ var DEFAULT_OPTS = {
 
     align: "center",
 
-    font: "aeonik-bold",
+    font: "droid-sans-bold",
 
     lineHeight: 0,
 

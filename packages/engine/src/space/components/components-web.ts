@@ -37,6 +37,18 @@ import { AudioComponentFactory } from "./audio";
 import { InteractionComponentFactory } from "./interaction";
 import { InstancedMeshComponentFactory } from "./instancedmesh";
 import { SplineComponentFactory } from "./spline";
+import { PortalComponentFactory } from "./portal";
+import { TokenGateComponentFactory } from "./token-gate";
+import { ChatZoneComponentFactory } from "./chat-zone";
+import { LiftComponentFactory } from "./lift";
+import { MusicZoneComponentFactory } from "./music-zone";
+import { SeatComponentFactory } from "./seat";
+import { GravityZoneComponentFactory } from "./gravity-zone";
+import { VideoScreenComponentFactory } from "./video-screen";
+import { GeoReferenceComponentFactory } from "./geo-reference";
+import { DataLayerComponentFactory } from "./data-layer";
+import { SunComponentFactory } from "./sun";
+import { StreetLifeComponentFactory } from "./street-life";
 
 export const components: Array<typeof ComponentFactory<any>> = [
   // core (web variants)
@@ -53,6 +65,18 @@ export const components: Array<typeof ComponentFactory<any>> = [
   InteractionComponentFactory,
   InstancedMeshComponentFactory,
   SplineComponentFactory,
+  PortalComponentFactory,
+  TokenGateComponentFactory,
+  ChatZoneComponentFactory,
+  LiftComponentFactory,
+  MusicZoneComponentFactory,
+  SeatComponentFactory,
+  GravityZoneComponentFactory,
+  VideoScreenComponentFactory,
+  GeoReferenceComponentFactory,
+  DataLayerComponentFactory,
+  SunComponentFactory,
+  StreetLifeComponentFactory,
   BackgroundComponentFactory,
   LightingComponentFactory,
   WaterComponentFactory,

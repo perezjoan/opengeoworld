@@ -65,6 +65,45 @@ function monkeyPatchRenderer() {
     }
 
     renderer.renderBufferDirect = _fixedRenderBufferDirect;
+
+    /*
+    The fix above only rejects objects at the very end: WebGLShadowMap still
+    frustum-tests, updates (geometry + skeleton), picks a depth material and
+    sets up every shadow-casting mesh for every shadow light it renders. With
+    the real-time (avatar-only, DYNAMIC layer) light updating every frame that
+    was ~2,400 rejected meshes / ~5 ms CPU per frame in the large test world.
+
+    WebGLShadowMap culls with the MAIN camera's layers, so for the duration of
+    the shadow pass narrow those to the union of the layers of the shadow
+    cameras that actually render this frame. When the static light needs an
+    update its (all-but-DYNAMIC) layers are in the union and nothing changes.
+    */
+    const shadowMap = renderer.shadowMap;
+    const originalShadowRender = shadowMap.render;
+
+    shadowMap.render = function (lights, scene, camera) {
+        if (shadowMap.enabled === false) return;
+        if (shadowMap.autoUpdate === false && shadowMap.needsUpdate === false) return;
+
+        let mask = 0;
+        for (let i = 0; i < lights.length; i++) {
+            const shadow = lights[i].shadow;
+            if (shadow === undefined) continue;
+            if (shadow.autoUpdate === false && shadow.needsUpdate === false) continue;
+            mask |= shadow.camera.layers.mask;
+        }
+
+        const previousMask = camera.layers.mask;
+        camera.layers.mask = previousMask & mask;
+
+        try {
+            originalShadowRender.call(this, lights, scene, camera);
+        } finally {
+            camera.layers.mask = previousMask;
+        }
+    };
+    // @ts-ignore keep the stock pass reachable (A/B checks)
+    shadowMap.render.original = originalShadowRender;
 }
 
 ////////////////////////////////////////////////////////////

@@ -200,7 +200,6 @@ class StarfieldMaterial extends ShaderMaterial {
                     {
                         type: "init",
                         canvas: offscreenCanvas,
-                        // Workers can't resolve site-relative paths: hand over an absolute URL.
                         starsUrl: new URL(Assets.textures.tunnelStars, location.href).href,
                     },
                     [offscreenCanvas]
@@ -285,11 +284,8 @@ class StarfieldMaterial extends ShaderMaterial {
 
                 this.resize(VIEW.w, VIEW.h);
 
-                await new Promise((resolve) => {
-                    setTimeout(() => {
-                        resolve();
-                    }, 500);
-                });
+                // let the browser show the intro before the loading keeps it busy
+                await new Promise((resolve) => setTimeout(resolve, 50));
 
                 break;
         }

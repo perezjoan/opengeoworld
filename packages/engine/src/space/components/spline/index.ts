@@ -3,6 +3,7 @@ import { DefaultComponentFactory } from "../../abstract/default-component-factor
 import { SplineFactory } from "../../../internal/spline";
 
 import { SplineComponent } from "./spline-component";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class SplineComponentFactory extends DefaultComponentFactory<SplineComponent> {
@@ -12,7 +13,7 @@ export class SplineComponentFactory extends DefaultComponentFactory<SplineCompon
     static info = {
         type: "spline",
         title: "Spline",
-        image: "https://cyber.mypinata.cloud/ipfs/QmNd22NR8SKyVnEcsbNeiWArj8hA3r9sTtxcmVp8EF1HSE?filename=spline.png",
+        image: Assets.icons.spline,
         description:
             "Series of points forming a smooth path for cameras, objects, and avatars",
         tipNeeded: true,

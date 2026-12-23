@@ -1,4 +1,4 @@
-import { Engine, EnterSpaceOpts, CreateSpaceResult } from "@opengeoworld/engine";
+import { Engine, EnterSpaceOpts, CreateSpaceResult } from "@reliefjs/engine";
 import { applyPlace, type LoadedPlace } from "@/lib/place";
 
 /** Where the world is served from (e.g. "/world" or "/opengeoworld/world"), set at build time. */

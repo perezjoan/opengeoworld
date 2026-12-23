@@ -33,6 +33,8 @@ import { FrustumChecker } from "../../../internal/utils/frustum-checker";
 import BorderFactory, { BorderWrapper } from "../../../internal/border";
 
 const padding = 0;
+/** Smallest page width of a YouTube frame (px): enough for YouTube to choose HD. */
+const YT_MIN_WIDTH = 1600;
 
 const direction = new Vector3();
 
@@ -437,8 +439,12 @@ export class IframeComponent extends Component3D<IframeComponentData> {
    * @internal
    */
   _update3D(isProgress: boolean) {
-    this.iframe.style.width = `${this.data.scale.x * CSS_FACTOR + padding}px`;
-    this.iframe.style.height = `${this.data.scale.y * CSS_FACTOR + padding}px`;
+    // A YouTube player picks its quality from its size on the page: draw it at least YT_MIN_WIDTH px wide and
+    // shrink it back in the world, or a 7 m screen (440 px) plays in 240p.
+    const sharp = this._urlData?.type === "YOUTUBE" ? Math.max(1, YT_MIN_WIDTH / Math.max(1, this.data.scale.x * CSS_FACTOR)) : 1;
+    this.iframe.style.width = `${this.data.scale.x * CSS_FACTOR * sharp + padding}px`;
+    this.iframe.style.height = `${this.data.scale.y * CSS_FACTOR * sharp + padding}px`;
+    this.cssObject.scale.setScalar(1 / sharp);
 
     this.position.set(
       this.data.position.x,

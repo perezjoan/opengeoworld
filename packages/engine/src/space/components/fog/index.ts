@@ -1,5 +1,6 @@
 import { FogComponent } from "./fog-component";
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
+import { Assets } from "../../../internal/resources/assets";
 
 export type { FogComponentData } from "./fog-data";
 
@@ -12,7 +13,7 @@ export class FogComponentFactory extends DefaultComponentFactory<FogComponent> {
     static info = {
         type: "fog",
         title: "Fog",
-        image: "https://cyber.mypinata.cloud/ipfs/QmWrn71XnFAnNSfiAZvR2yWuHmzWRnuWvzkBzbQqWi5KLE?filename=fog.png",
+        image: Assets.icons.fog,
         help: {
             tip: "Tip: Fog can soften the hard edge of your World",
         },

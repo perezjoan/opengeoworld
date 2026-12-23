@@ -22,6 +22,7 @@ import {
 	CANVAS,
 } from "../../../internal/constants";
 import { LEGACY_fixScale } from "../../../internal/utils/legacy";
+import { requestPointerLockSafe } from "../../../internal/pointer-lock";
 
 export type { ImageComponentData } from "./image-data";
 
@@ -199,7 +200,7 @@ export class ImageComponent extends Component3D<ImageComponentData> {
 			this._mouseBlocker = null;
 		}
 		Mediator.requestPointerLockOnClick = true;
-		setTimeout(() => { CANVAS?.requestPointerLock?.(); }, 100);
+		setTimeout(() => { requestPointerLockSafe(CANVAS); }, 100);
 	}
 
 	private get _fullscreenId() { return `image-fs-${this.data.id ?? this.uuid}`; }

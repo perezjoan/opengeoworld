@@ -1,6 +1,7 @@
 import { DefaultComponentFactory } from "../../abstract/default-component-factory";
 import { ImageFactory } from "../../../internal/media/image";
 import { ImageComponent } from "./image-component";
+import { Assets } from "../../../internal/resources/assets";
 
 /** @internal */
 export class ImageComponentFactory extends DefaultComponentFactory<ImageComponent> {
@@ -11,7 +12,7 @@ export class ImageComponentFactory extends DefaultComponentFactory<ImageComponen
     static info = {
         type: "image",
         title: "Image",
-        image: "https://cyber.mypinata.cloud/ipfs/QmRMDB3BLksFgLoiM1mWsvPiP1y3HTTFa9aGzVgL9MP9Fd",
+        image: Assets.icons.image,
         draggable: true,
         transform: true,
         is2D: true,

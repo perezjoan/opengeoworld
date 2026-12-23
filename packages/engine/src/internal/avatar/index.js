@@ -71,20 +71,10 @@ export class AvatarFactory extends Object3D {
         globalThis.AvatarFactory = this;
     }
 
-    preload() {
-        return new Promise((resolve) => {
-            let ps = [];
+    async preload() {
+        await Promise.all([this.vrmFactory.preload(), PictureFactory.preload()]);
 
-            ps.push(this.vrmFactory.preload());
-
-            ps.push(PictureFactory.preload());
-
-            Promise.all(ps).then(() => {
-                this._isInit = false;
-
-                resolve();
-            });
-        });
+        this._isInit = false;
     }
 
     async get(url, op = {}) {

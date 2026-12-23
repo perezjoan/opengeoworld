@@ -6,7 +6,7 @@ import {
   extractLastJson,
   makeTempProjectDir,
   runCli,
-  soccerFieldFixture,
+  modelFixture,
   writeJson,
 } from "./support/cli-test-helpers";
 
@@ -57,7 +57,7 @@ describe("run-space CLI", () => {
     fs.writeFileSync(
       programPath,
       `
-import { defineSpaceProgram } from "@opengeoworld/tools/space";
+import { defineSpaceProgram } from "@reliefjs/tools/space";
 
 export default defineSpaceProgram(async ({ space, snapshot }) => {
   const box = space.components.byId("box-1");
@@ -109,7 +109,7 @@ export default defineSpaceProgram(async ({ space, snapshot }) => {
       ],
       undefined,
       `
-import { defineSpaceProgram } from "@opengeoworld/tools/space";
+import { defineSpaceProgram } from "@reliefjs/tools/space";
 
 export default defineSpaceProgram(async ({ projectDir, scenePath, space }) => {
   return {
@@ -139,8 +139,8 @@ export default defineSpaceProgram(async ({ projectDir, scenePath, space }) => {
     const scenePath = path.join(projectDir, "public", "data", "static-scene.json");
 
     copyFixture(
-      soccerFieldFixture,
-      path.join(projectDir, "public", "assets", "soccer-field.glb"),
+      modelFixture,
+      path.join(projectDir, "public", "assets", "drink-machine.glb"),
     );
 
     writeJson(scenePath, {
@@ -153,7 +153,7 @@ export default defineSpaceProgram(async ({ projectDir, scenePath, space }) => {
           name: "Field",
           type: "model",
           kit: "cyber",
-          url: "/assets/soccer-field.glb",
+          url: "/assets/drink-machine.glb",
         },
       },
     });
@@ -166,7 +166,7 @@ export default defineSpaceProgram(async ({ projectDir, scenePath, space }) => {
       ],
       undefined,
       `
-import { defineSpaceProgram } from "@opengeoworld/tools/space";
+import { defineSpaceProgram } from "@reliefjs/tools/space";
 
 export default defineSpaceProgram(async ({ space }) => {
   const model = space.components.byId("field-model");

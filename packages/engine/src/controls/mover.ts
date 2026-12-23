@@ -46,7 +46,7 @@ export interface JumpConfig {
   maxJumps?: number;
   /** Coyote time in seconds (grace period for jumping after leaving ground) (default: Infinity) */
   coyoteTime?: number;
-  /** Maximum fall speed in units per second (default: 20) */
+  /** Maximum fall speed in units per second (default: 60) */
   maxFallSpeed?: number;
 }
 
@@ -192,6 +192,37 @@ function resolveFacingMode(movement: MovementConfig): MoverFacingMode {
 const RESTORE_POSITION = new Vector3();
 const RESTORE_QUATERNION = new Quaternion();
 
+const RIDE_ALONG = new Vector3();
+/** A climb steeper than this (sine, ~45°) that reaches the top launches off the lip. */
+const RIDE_LIP_RISE = 0.7;
+/** Steepest ground when walking, and the start of a ride (rad, Rapier's default). */
+const WALK_MAX_SLOPE = Math.PI / 4;
+/** Riding, the climb limit is the current slope plus this (rad): ramps are followed, walls stay walls. */
+const RIDE_SLOPE_STEP = (20 * Math.PI) / 180;
+/** How far each riding step presses into the surface (m), to keep contact. */
+const RIDE_PRESS = 0.02;
+/** Climbing counts towards a lip on ground steeper than this (sine, ~30°)... */
+const RIDE_CLIMB_FROM = 0.5;
+/** ...and a lip needs at least this much height climbed on the ramp (m): stairs, kerbs and bumps never launch. */
+const RIDE_LIP_CLIMB = 1.2;
+/** Steps without contact that still count as riding the same wall (contact blips on steep walls). */
+const RIDE_BLIP_STEPS = 4;
+/** The top counts as flat from this normal (y, ~32°). */
+const RIDE_LIP_FLAT = 0.85;
+/** Above this climb (sine, ~58°) the lip is a quarter pipe's: the ride turns round to drop back in. */
+const RIDE_LIP_VERT = 0.85;
+/** Share of the fall turned into riding speed when landing on a slope. */
+const RIDE_LAND_KEEP = 0.9;
+/** Share of the climb's speed kept by a lip launch. */
+const RIDE_LIP_KEEP = 0.85;
+/** Horizontal speed kept after a quarter-pipe lip launch, back over the ramp (m/s). */
+const RIDE_LIP_BACK = 1.2;
+/** A stopped ride starts rolling down slopes steeper than this (normal y, ~8°). */
+const RIDE_ROLL_FROM = Math.cos((8 * Math.PI) / 180);
+
+/** Swimming slower than this (m/s) keeps the body facing where it did. */
+const SWIM_TURN_FROM = 0.5;
+
 export class Mover {
   private _body: Component3D;
   private _target: Object3D | { position: Vector3; quaternion: Quaternion };
@@ -220,13 +251,32 @@ export class Mover {
   private _currentQuaternion = new Quaternion();
   private _targetRotation = 0;
   private _currentSpeed = 0;
+  private _inputAmount = 1;
   private _coyoteTimeLeft = 0;
   private _grounded = false;
   private _wasGrounded = false;
   private _isMoving = false;
   private _wasMoving = false;
   private _wallContact: { normal: Vector3 } | null = null;
+  /** Ground under the body (up-facing unit normal), from the last physics step. */
+  private _groundNormal = new Vector3(0, 1, 0);
+  /** Board riding (setSurfaceRide): null = normal walking. */
+  private _surfaceRide: { gravity: number; maxSlope: number } | null = null;
+  /** The controller's current climb limit (rad). */
+  private _climbLimit = WALK_MAX_SLOPE;
+  /** Last ride step's rise along the surface (sine of the climb, + going up). */
+  private _rideRise = 0;
+  /** In the air after a lip launch. */
+  private _rideAir = false;
+  /** Steps in a row without ground contact while riding. */
+  private _rideOffSteps = 0;
+  /** Highest point reached while off the ground (y). */
+  private _rideTop = -Infinity;
+  /** Height climbed so far on the current steep stretch (m). */
+  private _rideClimb = 0;
   private _collidesWith: any[] = [];
+  /** In the water (see swim). */
+  private _swimming = false;
 
   // Jump state (physics-based projectile motion)
   private _jumpState = {
@@ -275,7 +325,7 @@ export class Mover {
     this._facingMode = resolveFacingMode(movement);
 
     // Jump configuration with defaults
-    this._maxFallSpeed = jump.maxFallSpeed ?? 20;
+    this._maxFallSpeed = jump.maxFallSpeed ?? 60;
     this._coyoteTimeDuration = jump.coyoteTime ?? Infinity;
     this._jumpConfig = {
       height: jump.height ?? 5,
@@ -285,7 +335,7 @@ export class Mover {
       peakSpeed: jump.peakSpeed ?? 1,
       maxJumps: jump.maxJumps ?? 2,
       coyoteTime: jump.coyoteTime ?? Infinity,
-      maxFallSpeed: jump.maxFallSpeed ?? 20,
+      maxFallSpeed: jump.maxFallSpeed ?? 60,
     };
 
     // Track constraints
@@ -306,6 +356,32 @@ export class Mover {
   }
 
   // Public getters
+
+  /** Up-facing normal of the ground under the body (last physics step). */
+  get groundNormal(): Vector3 {
+    return this._groundNormal.clone();
+  }
+
+  /**
+   * Board-style riding (opt-in, e.g. a hoverboard). While on the ground the
+   * movement follows the ground's surface at full speed, so it rides up and
+   * down ramps instead of being pushed horizontally into them, and slopes
+   * change the speed like gravity would: `gravity` (m/s²) along the slope
+   * slows the ride going up and speeds it up going down. A ride that runs out
+   * of speed going up turns round and rolls back down. Steep ground up to
+   * `maxSlope` (rad) counts as floor. Pass null to go back to walking.
+   */
+  setSurfaceRide(opts: { gravity: number; maxSlope?: number } | null): void {
+    this._surfaceRide = opts ? { gravity: opts.gravity, maxSlope: opts.maxSlope ?? Math.PI / 4 } : null;
+    this._setClimbLimit(WALK_MAX_SLOPE);
+  }
+
+  /** Steepest ground the controller climbs (and slides from), set only when it changes. */
+  private _setClimbLimit(angle: number): void {
+    if (Math.abs(angle - this._climbLimit) < 0.01) return;
+    this._climbLimit = angle;
+    this._characterController.setSlopeLimits?.(angle, angle);
+  }
 
   /** Whether the mover is on the ground */
   get grounded(): boolean {
@@ -512,8 +588,10 @@ export class Mover {
       this._direction.applyAxisAngle(DIRECTION.UP, angle);
     }
 
+    // A stick held halfway walks at half the speed.
+    this._inputAmount = Math.min(1, this._direction.length());
     this._direction.normalize();
-    this._isMoving = this._direction.length() > 0;
+    this._isMoving = this._inputAmount > 0;
 
     if (opts?.speed !== undefined) {
       this._baseSpeed = opts.speed;
@@ -814,6 +892,8 @@ export class Mover {
   update(dt: number): void {
     if (this._disposed) return;
 
+    if (this._swimming) this._endSwim();
+
     // Store dt for justJumped detection (must be before _applyJump)
     this._lastDt = dt;
 
@@ -866,6 +946,56 @@ export class Mover {
 
     // Check for state transitions and emit events
     this._checkStateTransitions();
+  }
+
+  /** Whether the last step was a swimming one. */
+  get swimming(): boolean {
+    return this._swimming;
+  }
+
+  /**
+   * One step of swimming, instead of `update()`: moves at `velocity` (m/s, all
+   * three axes) with collisions, without gravity, jumps or snapping to the
+   * ground, and turns to where it is going. Walls and the floor hold as usual.
+   * The next `update()` is back to walking, at the speed it had in the water.
+   */
+  swim(velocity: XYZ, dt: number): void {
+    if (this._disposed || dt <= 0) return;
+    if (!this._swimming) {
+      this._swimming = true;
+      this._characterController.setSnapToGround?.(false);
+    }
+    this._needsGroundSync = false;
+    this._lastDt = dt;
+
+    // Water stops a jump, and the next one starts afresh.
+    const jump = this._jumpState;
+    jump.isJumping = false;
+    jump.reachedPeak = false;
+    jump.elapsedTime = 0;
+    jump.count = 0;
+    jump.delay = 0;
+    this._horizontalImpulse.x = 0;
+    this._horizontalImpulse.z = 0;
+    this._verticalImpulse = 0;
+
+    const flat = Math.hypot(velocity.x, velocity.z);
+    this._isMoving = flat > SWIM_TURN_FROM;
+    this._currentSpeed = flat;
+    if (this._isMoving) {
+      this._direction.set(velocity.x / flat, 0, velocity.z / flat);
+      this._prevDirection.copy(this._direction);
+    }
+    this._velocity.set(velocity.x * dt, velocity.y * dt, velocity.z * dt);
+
+    if (this._facingMode !== "none") this._applyRotation(dt);
+    this._applyPhysics(dt);
+    this._checkStateTransitions();
+  }
+
+  private _endSwim(): void {
+    this._swimming = false;
+    this._characterController.setSnapToGround?.(true);
   }
 
   /**
@@ -924,8 +1054,8 @@ export class Mover {
       this._velocity.y += this._gravity * dt;
 
       // Clamp to max fall speed
-      if (this._velocity.y < -this._maxFallSpeed) {
-        this._velocity.y = -this._maxFallSpeed;
+      if (this._velocity.y < -this._maxFallSpeed * dt) {
+        this._velocity.y = -this._maxFallSpeed * dt;
       }
     } else {
       // Small downward velocity to keep grounded
@@ -964,8 +1094,8 @@ export class Mover {
     }
 
     // Apply max fall speed limit
-    if (this._velocity.y < -this._maxFallSpeed) {
-      this._velocity.y = -this._maxFallSpeed;
+    if (this._velocity.y < -this._maxFallSpeed * dt) {
+      this._velocity.y = -this._maxFallSpeed * dt;
     }
   }
 
@@ -1011,7 +1141,7 @@ export class Mover {
     const peakMultiplier = this._jumpState.reachedPeak
       ? this._jumpConfig.peakSpeed
       : 1;
-    const targetSpeed = this._baseSpeed * airMultiplier * peakMultiplier;
+    const targetSpeed = this._baseSpeed * this._inputAmount * airMultiplier * peakMultiplier;
 
     if (this._isMoving) {
       // Accelerate (higher value = faster, 0 = instant)
@@ -1019,7 +1149,12 @@ export class Mover {
         this._currentSpeed = targetSpeed;
       } else {
         const accel = this._acceleration * dt;
-        this._currentSpeed = Math.min(this._currentSpeed + accel, targetSpeed);
+        if (this._surfaceRide && this._currentSpeed > targetSpeed) {
+          // Riding: speed gained on a slope fades like a glide instead of snapping back.
+          this._currentSpeed = Math.max(targetSpeed, this._currentSpeed - this._deceleration * dt);
+        } else {
+          this._currentSpeed = Math.min(this._currentSpeed + accel, targetSpeed);
+        }
       }
 
       this._prevDirection.copy(this._direction);
@@ -1040,6 +1175,153 @@ export class Mover {
 
     this._velocity.x = direction.x * dt * this._currentSpeed;
     this._velocity.z = direction.z * dt * this._currentSpeed;
+    this._applySurfaceRide(dt);
+  }
+
+  /**
+   * See setSurfaceRide: follow the ground's surface and let slopes change the
+   * speed. A steep climb that reaches the top (a flat deck or no ground) is a
+   * lip: launch straight up with the speed left, turned round, to drop back
+   * into the ramp. Stopped on a slope, the ride starts rolling down it.
+   */
+  private _applySurfaceRide(dt: number): void {
+    const ride = this._surfaceRide;
+    if (!ride || dt <= 0) return;
+    // Highest point while off the ground, to turn a landing on a slope into riding speed.
+    if (!this._grounded) this._rideTop = Math.max(this._rideTop, this._body.position.y);
+    // Jumps (ollie, lip launch) run on their own physics.
+    if (this._jumpState.isJumping) {
+      this._rideRise = 0;
+      this._rideClimb = 0;
+      return;
+    }
+    // Contact on a steep wall can drop for a step: keep riding the last surface
+    // for a few steps before calling it the top of the ramp.
+    const blip = !this._grounded && this._rideRise > 0 && ++this._rideOffSteps < RIDE_BLIP_STEPS && !this._jumpState.isJumping;
+    if (!this._grounded && !blip) {
+      if (this._rideLip()) this._rideLaunch(dt);
+      // Off an edge without a lip: no upward speed carried into the air (no surprise launches).
+      else if (this._velocity.y > 0) this._velocity.y = 0;
+      this._rideRise = 0;
+      this._rideClimb = 0;
+      return;
+    }
+    const n = this._groundNormal;
+    if (this._grounded) {
+      this._rideOffSteps = 0;
+      // Landing on a slope (back into a half-pipe): the fall becomes speed down
+      // the slope, from the height fallen (energy, with the ride's gravity).
+      const drop = this._rideTop - this._body.position.y;
+      if (drop > 0.3 && n.y < 0.98) {
+        const along = Math.sqrt(2 * ride.gravity * drop) * Math.sqrt(1 - n.y * n.y) * RIDE_LAND_KEEP;
+        if (along > this._currentSpeed) {
+          const len = Math.hypot(n.x, n.z);
+          this._direction.set(n.x / len, 0, n.z / len);
+          this._prevDirection.copy(this._direction);
+          this._currentSpeed = along;
+        }
+      }
+      this._rideTop = -Infinity;
+      this._rideAir = false;
+    }
+    // Steeper ground only as a continuation of the slope we are on: a ramp's
+    // curve gets steeper bit by bit and is followed to the top; a wall or a
+    // steep face straight off flat ground stays a wall.
+    if (this._grounded) {
+      const slope = Math.acos(Math.min(1, n.y));
+      this._setClimbLimit(Math.min(ride.maxSlope, Math.max(WALK_MAX_SLOPE, slope + RIDE_SLOPE_STEP)));
+    }
+    if (this._rideLip() && n.y > RIDE_LIP_FLAT) {
+      this._rideLaunch(dt);
+      this._rideRise = 0;
+      this._rideClimb = 0;
+      return;
+    }
+    if (n.y > 0.9995) {
+      this._rideRise = 0;
+      this._rideClimb = 0;
+      return;
+    }
+    // Stopped on a slope: start rolling down it (the normal leans downhill).
+    if (this._currentSpeed <= 1e-3 && n.y < RIDE_ROLL_FROM) {
+      const dx = n.x, dz = n.z, len = Math.hypot(dx, dz);
+      if (len < 1e-6) return;
+      this._direction.set(dx / len, 0, dz / len);
+      this._prevDirection.copy(this._direction);
+      this._currentSpeed = 0.05;
+      this._velocity.x = this._direction.x * dt * this._currentSpeed;
+      this._velocity.z = this._direction.z * dt * this._currentSpeed;
+    }
+    if (this._currentSpeed <= 0) return;
+    const step = Math.hypot(this._velocity.x, this._velocity.z);
+    if (step < 1e-9) return;
+    // The way we go, laid on the ground's surface, at the full step length.
+    const along = RIDE_ALONG.set(this._velocity.x, 0, this._velocity.z);
+    along.addScaledVector(n, -along.dot(n));
+    if (along.lengthSq() < 1e-12) return;
+    along.setLength(step);
+    // Gravity along the slope: going up slows the ride, going down speeds it up.
+    let rise = along.y / step;
+    this._currentSpeed -= ride.gravity * rise * dt;
+    if (this._currentSpeed < 0) {
+      // Out of speed going up: turn round and roll back down.
+      this._currentSpeed = -this._currentSpeed;
+      this._direction.negate();
+      this._prevDirection.negate();
+      along.negate();
+      rise = -rise;
+    }
+    this._rideRise = rise;
+    // Height climbed on this ramp so far (a stair step or a bump never adds up to a lip).
+    this._rideClimb = rise > RIDE_CLIMB_FROM ? this._rideClimb + along.y : 0;
+    // Along the surface, pressed slightly into it so the physics keeps the
+    // contact (moving exactly along it, it lost the ground and flew off).
+    this._velocity.set(along.x - n.x * RIDE_PRESS, along.y - n.y * RIDE_PRESS, along.z - n.z * RIDE_PRESS);
+  }
+
+  /** A real ramp's lip: a steep climb right now, after climbing at least RIDE_LIP_CLIMB on the ramp. */
+  private _rideLip(): boolean {
+    return this._rideRise > RIDE_LIP_RISE && this._rideClimb > RIDE_LIP_CLIMB;
+  }
+
+  /** Off the lip: up with the climb's speed (jump physics). Off a near-vertical lip it turns round to drop back into the ramp. */
+  private _rideLaunch(dt: number): void {
+    // Each launch keeps most of the climb's speed (a half-pipe dies down after a few passes).
+    const up = this._currentSpeed * this._rideRise * RIDE_LIP_KEEP;
+    if (up <= 0.5) return;
+    // The ramp's own gravity, so climb, air and landing balance (each pass loses a little).
+    const g = this._surfaceRide?.gravity ?? 14;
+    this._jumpState.isJumping = true;
+    this._jumpState.elapsedTime = 0;
+    this._jumpState.reachedPeak = false;
+    this._jumpState.jumpGravity = g;
+    this._jumpState.jumpVelocity = up;
+    this._jumpState.maxHeight = (up * up) / (2 * g);
+    const forward = this._currentSpeed * Math.sqrt(Math.max(0, 1 - this._rideRise ** 2));
+    if (this._rideRise > RIDE_LIP_VERT) {
+      // Near-vertical lip (quarter pipe): turned round, a little speed back over the ramp.
+      this._direction.negate();
+      this._prevDirection.negate();
+      this._currentSpeed = Math.min(forward, RIDE_LIP_BACK);
+    } else {
+      // A kicker: fly on forward with the level part of the speed.
+      this._currentSpeed = forward;
+    }
+    this._velocity.x = this._direction.x * dt * this._currentSpeed;
+    this._velocity.z = this._direction.z * dt * this._currentSpeed;
+    this._velocity.y = up * dt;
+    this._rideAir = true;
+    this._emit("jumped", this._jumpState.count);
+  }
+
+  /** In the air after a lip launch (it lands back in the ramp; input is not steering it). */
+  get surfaceRideAir(): boolean {
+    return this._rideAir;
+  }
+
+  /** After the body was turned from outside (e.g. a spin in the air): continue from its current facing. */
+  syncRotation(): void {
+    this._syncRotationState();
   }
 
   private _syncRotationState(): void {
@@ -1080,6 +1362,7 @@ export class Mover {
   }
 
   private _applyPhysics(dt: number): void {
+    const from = this._body.rigidBody?.position?.y ?? this._body.position.y;
     const state = this._characterController.update(
       this._body,
       this._velocity,
@@ -1088,6 +1371,29 @@ export class Mover {
 
     this._grounded = state.onFloor;
     this._collidesWith = state.collidesWith;
+    // Ground normal: the most up-facing contact (normals turned to face up).
+    let best: { x: number; y: number; z: number } | null = null;
+    for (const c of this._collidesWith) {
+      const nm = c.normal1;
+      if (nm && Math.abs(nm.y) > 0.12 && (!best || Math.abs(nm.y) > Math.abs(best.y))) best = nm;
+    }
+    if (best) {
+      const sign = best.y < 0 ? -1 : 1;
+      this._groundNormal.set(best.x * sign, best.y * sign, best.z * sign).normalize();
+    } else if (this._grounded) {
+      this._groundNormal.set(0, 1, 0);
+    }
+
+    // Head against a ceiling: the jump ends there, instead of hanging under it.
+    if (this._jumpState.isJumping && !this._grounded && this._velocity.y > 0 && best && Math.abs(best.y) > 0.7) {
+      const rise = (this._body.rigidBody?.position?.y ?? this._body.position.y) - from;
+      if (rise < this._velocity.y * 0.2) {
+        this._jumpState.isJumping = false;
+        this._jumpState.reachedPeak = false;
+        this._jumpState.elapsedTime = 0;
+        this._velocity.y = 0;
+      }
+    }
 
     // Check for wall contacts
     this._wallContact = null;
